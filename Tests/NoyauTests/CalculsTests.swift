@@ -112,6 +112,13 @@ import Testing
                             let mesure = texte.contraste(avec: liste)
                             #expect(mesure >= 4.5, "\(nom) \(couleur) \(verre) sombre=\(sombre) fond=\(fond)")
                         }
+                        // Une tuile survolée, puis une date survolée dans cette tuile.
+                        let tuile = p.voile(0.85).rvb.pose(sur: liste, opacite: p.voile(0.85).opacite)
+                        let date = p.voile(0.75).rvb.pose(sur: tuile, opacite: p.voile(0.75).opacite)
+                        for (nom, texte) in [("doux", p.doux), ("accent", p.accent), ("retard", p.retard)] {
+                            #expect(texte.contraste(avec: tuile) >= 4.5, "\(nom) sur tuile survolée \(couleur) \(verre) sombre=\(sombre) fond=\(fond)")
+                            #expect(texte.contraste(avec: date) >= 4.5, "\(nom) sur date survolée \(couleur) \(verre) sombre=\(sombre) fond=\(fond)")
+                        }
                         let pastille = p.teinteVerre.pose(sur: fond, opacite: p.opacitePastille)
                         #expect(p.encre.contraste(avec: pastille) >= 4.5, "pastille sombre=\(sombre) fond=\(fond)")
                     }
@@ -133,6 +140,13 @@ import Testing
         #expect(deplie.maxX == 1330)
         #expect(deplie.maxY == 856)
         #expect(Ancrage(cadre: CGRect(x: 10, y: 10, width: 130, height: 56), ecran: ecran).cote == .gauche)
+    }
+
+    @Test func auBordCommunSeulLEcranDuWidgetLeContient() {
+        let voisin = CGRect(x: 1440, y: 0, width: 1440, height: 900)
+        let colle = Ancrage(cadre: CGRect(x: 1440, y: 500, width: 360, height: 400), ecran: voisin)
+        #expect(!colle.estVisible(sur: ecran))
+        #expect(colle.estVisible(sur: voisin))
     }
 
     @Test func deplieEnBasDEcranRemonteSansPerdreSaPlace() {

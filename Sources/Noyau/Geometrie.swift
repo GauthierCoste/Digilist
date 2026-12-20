@@ -29,8 +29,9 @@ public struct Ancrage: Codable, Equatable, Sendable {
         return CGRect(origin: CGPoint(x: gauche, y: haut - taille.height), size: taille).ramene(dans: ecran)
     }
 
+    /// Un point pris à l'intérieur du widget : collé à un bord, son coin touche aussi l'écran voisin.
     public func estVisible(sur ecran: CGRect) -> Bool {
-        ecran.insetBy(dx: -1, dy: -1).contains(CGPoint(x: x, y: haut))
+        ecran.contains(CGPoint(x: cote == .droite ? x - 4 : x + 4, y: haut - 4))
     }
 }
 

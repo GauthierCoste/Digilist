@@ -39,6 +39,10 @@ class Panneau: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
+        // Un relâchement perdu (veille, verrouillage) laisserait l'ancienne tâche en main.
+        case .leftMouseDown:
+            abandonnerSuivi()
+            super.sendEvent(event)
         // Le suivi passe par la fenêtre : la ligne pressée peut disparaître pendant le geste.
         case .leftMouseDragged:
             guard let suivi else { return super.sendEvent(event) }

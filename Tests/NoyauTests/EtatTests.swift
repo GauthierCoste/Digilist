@@ -4,9 +4,20 @@ import Testing
 
 let vendredi = Jour("2026-12-18")!
 
+private let racineDesTests = FileManager.default.temporaryDirectory.appendingPathComponent("digilist-tests-\(ProcessInfo.processInfo.processIdentifier)")
+private let nettoyageEnFinDeTests: Void = {
+    try? FileManager.default.createDirectory(at: racineDesTests, withIntermediateDirectories: true)
+    atexit { try? FileManager.default.removeItem(at: racineDesTests) }
+}()
+
+func dossierDeTest() -> URL {
+    nettoyageEnFinDeTests
+    return racineDesTests.appendingPathComponent(UUID().uuidString)
+}
+
 @MainActor
 func etat(_ taches: [Tache] = [], _ reglages: Reglages = Reglages()) throws -> (Etat, Stockage) {
-    let stockage = Stockage(dossier: FileManager.default.temporaryDirectory.appendingPathComponent("digilist-\(UUID())"))
+    let stockage = Stockage(dossier: dossierDeTest())
     var contenu = Contenu()
     contenu.taches = taches
     contenu.prochainId = (taches.map(\.id).max() ?? 0) + 1
@@ -199,7 +210,7 @@ let famille = [
     }
 
     @Test func fichierIllisibleMisDeCote() throws {
-        let s = Stockage(dossier: FileManager.default.temporaryDirectory.appendingPathComponent("digilist-\(UUID())"))
+        let s = Stockage(dossier: dossierDeTest())
         try s.ecrire(Contenu())
         try Data("{ abîmé".utf8).write(to: s.fichier)
         let e = Etat(stockage: s)
@@ -210,7 +221,7 @@ let famille = [
     }
 
     @Test func echecDEcritureSignale() throws {
-        let obstacle = FileManager.default.temporaryDirectory.appendingPathComponent("digilist-\(UUID())")
+        let obstacle = dossierDeTest()
         try Data().write(to: obstacle)
         let e = Etat(stockage: Stockage(dossier: obstacle.appendingPathComponent("dedans")))
         e.voirTerminees = true
@@ -274,5 +285,92 @@ let famille = [
         #expect(e.avis?.annulable == true)
         e.editer(1)
         #expect(e.avis == nil)
+    }
+
+    @Test func lAvisDEchecDisparaitApresUneEcritureReussie() throws {
+        let (e, s) = try etat(famille)
+        try avecDossierProtege(s.dossier) {
+            e.basculerGroupe(1)
+            #expect(e.avis?.texte == "Enregistrement impossible")
+        }
+        e.basculerGroupe(1)
+        #expect(e.avis == nil)
+    }
+
+    @Test func leNombreDansLaBarreSuitLeCompteur() throws {
+        let (e, _) = try etat([Tache(id: 1, texte: "Pain", importance: 5)])
+        #expect(e.nombreDansLaBarre == 1)
+        e.reglages.nombreDansLaBarre = false
+        #expect(e.nombreDansLaBarre == nil)
+        e.reglages.nombreDansLaBarre = true
+        e.cocher(1, terminee: true)
+        #expect(e.nombreDansLaBarre == nil)
+    }
+
+    @Test func recocherRelanceLeDelaiDeDepart() async throws {
+        let s = Stockage(dossier: dossierDeTest())
+        let e = Etat(stockage: s, aujourdhui: vendredi, dureeDepart: .milliseconds(600))
+        e.brouillon.texte = "Pain"
+        e.validerBrouillon()
+        e.cocher(1, terminee: true)
+        try await Task.sleep(for: .milliseconds(400))
+        e.cocher(1, terminee: false)
+        e.cocher(1, terminee: true)
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(e.partantes == [1])
+    }
+
+    @Test func toutFermerIgnoreUnSousGroupeCache() throws {
+        let (e, _) = try etat([
+            Tache(id: 1, texte: "A", importance: 5), Tache(id: 2, texte: "B", importance: 5, parent: 1), Tache(id: 3, texte: "C", importance: 5, parent: 2),
+        ])
+        e.toutOuvrirOuFermer()
+        e.basculerGroupe(1)
+        #expect(!e.unGroupeEstOuvert)
+    }
+
+    @Test func unGroupeCompteCeQuiResteAFaire() throws {
+        let (e, _) = try etat(famille)
+        #expect(e.liste.nombreAFaire(dans: 1) == 2)
+        e.cocher(2, terminee: true)
+        #expect(e.liste.nombreAFaire(dans: 1) == 1)
+    }
+
+    @Test func changerDeJourMetLesEcheancesEnRetard() throws {
+        let (e, _) = try etat([Tache(id: 1, texte: "Pain", importance: 5, echeance: vendredi)])
+        e.reglages.comptage = .jour
+        e.changerDeJour(vendredi.plus(1))
+        #expect(e.aujourdhui == vendredi.plus(1))
+        #expect(e.compteur == 1)
+    }
+
+    @Test func lAvisDisparaitSeul() async throws {
+        let e = Etat(stockage: Stockage(dossier: dossierDeTest()), aujourdhui: vendredi, dureeAvis: .milliseconds(20))
+        e.brouillon.texte = "Pain"
+        e.validerBrouillon()
+        e.supprimer(1)
+        #expect(e.avis != nil)
+        for _ in 0..<200 where e.avis != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(e.avis == nil)
+    }
+
+    @Test func survolerUnDossierEnGlissantLOuvre() throws {
+        var reglages = Reglages()
+        reglages.disposition = .dossiers
+        let (e, _) = try etat(famille, reglages)
+        e.prendre(4)
+        e.ouvrirSousLaSouris(.tache(1), estRetour: false)
+        #expect(e.dossier == 1)
+    }
+
+    @Test func unFiltreVideEstRetire() throws {
+        var reglages = Reglages()
+        reglages.disposition = .mosaique
+        let (e, _) = try etat(famille, reglages)
+        e.filtre = 1
+        e.supprimer(2)
+        #expect(e.filtre == 1)
+        e.supprimer(3)
+        #expect(e.filtre == nil)
     }
 }

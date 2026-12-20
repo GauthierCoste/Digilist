@@ -245,6 +245,22 @@ func recette(_ p: Pilote) async {
     p.controleur.garderSurLeBureau(true)
     await p.verifier("remise sur le bureau, elle retrouve sa place") { p.panneau.isVisible && p.panneau.frame == surLeBureau }
 
+    let barre = IconeBarre(controleur: p.controleur)
+    await p.verifier("le nombre de tâches est dans la barre") { barre.bouton?.title == "11" }
+    await p.stabiliser()
+    p.photographierVue(barre.bouton, "barre")
+    etat.cocher(17, terminee: true)
+    await p.verifier("il suit les tâches") { barre.bouton?.title == "10" }
+    await p.annuler()
+    etat.reglages.nombreDansLaBarre = false
+    await p.verifier("il s'éteint dans les réglages") { barre.bouton?.title == "" }
+    etat.reglages.nombreDansLaBarre = true
+    barre.bouton?.performClick(nil)
+    await p.verifier("cliquer l'icône ouvre la liste") { p.controleur.ouverteDepuisLaBarre }
+    barre.bouton?.performClick(nil)
+    await p.verifier("cliquer encore la referme") { !p.controleur.ouverteDepuisLaBarre }
+    barre.retirer()
+
     print("Apparences")
     etat.reglages.theme = .sombre
     await p.verifier("thème sombre") { p.contenuSombre }
@@ -270,7 +286,7 @@ func recette(_ p: Pilote) async {
     print("Longue liste")
     etat.toutOuvrirOuFermer()
     etat.toutOuvrirOuFermer()
-    for n in 1...40 {
+    for n in 1...70 {
         etat.brouillon.texte = "Tâche \(n)"
         etat.validerBrouillon()
     }
@@ -292,7 +308,11 @@ let dossierImages = CommandLine.arguments.dropFirst().first.map { URL(fileURLWit
 if let dossierImages { try FileManager.default.createDirectory(at: dossierImages, withIntermediateDirectories: true) }
 
 Task {
-    let pilote = try Pilote(taches: tachesDeLaMaquette(.aujourdhui()), ouverts: [1, 6, 8], dossierImages: dossierImages)
+    let pilote: Pilote
+    do { pilote = try Pilote(taches: tachesDeLaMaquette(.aujourdhui()), ouverts: [1, 6, 8], dossierImages: dossierImages) } catch {
+        print("Recette impossible : \(error)")
+        exit(1)
+    }
     await recette(pilote)
     pilote.nettoyer()
     print(pilote.echecs == 0 ? "Recette réussie" : "\(pilote.echecs) échec(s)")

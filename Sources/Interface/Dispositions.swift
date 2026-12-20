@@ -18,6 +18,21 @@ extension AnyTransition {
     static var ligne: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(y: -6)), removal: .opacity) }
 }
 
+/// Une pile paresseuse n'a qu'une hauteur estimée, or la fenêtre suit la hauteur réelle :
+/// elle ne sert qu'aux listes assez longues pour dépasser l'écran.
+private struct PileDeLignes<Contenu: View>: View {
+    let nombre: Int
+    @ViewBuilder let contenu: Contenu
+
+    var body: some View {
+        if nombre > 60 {
+            LazyVStack(alignment: .leading, spacing: 0) { contenu }
+        } else {
+            VStack(alignment: .leading, spacing: 0) { contenu }
+        }
+    }
+}
+
 // MARK: - A. Arborescence
 
 struct VueArborescence: View {
@@ -26,7 +41,7 @@ struct VueArborescence: View {
     var body: some View {
         let lignes = etat.lignesArbre
         if lignes.isEmpty { RienAFaire() }
-        VStack(spacing: 0) {
+        PileDeLignes(nombre: lignes.count) {
             ForEach(lignes) { ligne in
                 Ligne(ligne: ligne, arborescence: true).transition(.ligne)
             }
@@ -110,7 +125,7 @@ struct VueDossiers: View {
         let taches = etat.enfantsMontres(de: etat.dossier)
         let groupes = taches.filter { etat.estGroupeMontre($0.id) }
         let seules = taches.filter { !etat.estGroupeMontre($0.id) }
-        VStack(alignment: .leading, spacing: 0) {
+        PileDeLignes(nombre: taches.count) {
             if let ouvert = etat.liste.trouver(etat.dossier) { EnteteDossier(tache: ouvert) }
             if !groupes.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8 * u), count: 2), spacing: 8 * u) {
@@ -187,6 +202,7 @@ private struct TuileDossier: View {
             Text(tache.texte)
                 .font(style.police(14, .bold))
                 .strikethrough(tache.terminee)
+                .foregroundStyle(Color(tache.terminee ? style.palette.doux : style.palette.encre))
                 .fixedSize(horizontal: false, vertical: true)
                 .allowsHitTesting(false)
             Spacer(minLength: 0)
@@ -201,8 +217,12 @@ private struct TuileDossier: View {
         .modifier(FondDeTache(tache: tache, rayon: 16 * u, repos: style.palette.voile(0.46), survole: style.palette.voile(0.7), survol: $survol) {
             etat.entrerDansDossier(tache.id)
         })
-        .opacity(tache.terminee ? 0.75 : 1)
         .id(tache.id)
+        .focusable(interactions: .activate)
+        .onKeyPress(.return) {
+            etat.entrerDansDossier(tache.id)
+            return .handled
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Ouvrir \(tache.texte)") { etat.entrerDansDossier(tache.id) }
     }
@@ -319,7 +339,7 @@ private struct TuileMosaique: View {
         }
         .padding(EdgeInsets(top: 9 * u, leading: 11 * u, bottom: 9 * u, trailing: 11 * u))
         .frame(maxWidth: .infinity, minHeight: 78 * u, maxHeight: .infinity, alignment: .topLeading)
-        .modifier(FondDeTache(tache: tache, rayon: 14 * u, repos: style.palette.voile(voile), survole: style.palette.voile(0.85), survol: $survol) {
+        .modifier(FondDeTache(tache: tache, rayon: 14 * u, repos: style.palette.voile(voile), survole: style.palette.voile(0.85), accepteDepot: false, survol: $survol) {
             etat.editer(tache.id)
         })
         .id(tache.id)

@@ -59,6 +59,13 @@ final class Pilote {
         }
     }
 
+    func photographierVue(_ vue: NSView?, _ nom: String) {
+        guard let dossierImages, let vue, let image = vue.bitmapImageRepForCachingDisplay(in: vue.bounds) else { return }
+        vue.cacheDisplay(in: vue.bounds, to: image)
+        numero += 1
+        try? image.representation(using: .png, properties: [:])?.write(to: dossierImages.appendingPathComponent(String(format: "%02d-%@.png", numero, nom)))
+    }
+
     func photographier(_ nom: String, _ fenetre: NSWindow? = nil) async {
         guard let dossierImages else { return }
         await stabiliser()

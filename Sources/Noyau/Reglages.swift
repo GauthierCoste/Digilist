@@ -100,11 +100,11 @@ public enum Comptage: String, Choix {
         case .importantes: "Les importantes"
         }
     }
-    public var libelle: String {
+    public func libelle(pour nombre: Int) -> String {
         switch self {
         case .toutes: "à faire"
         case .jour: "pour aujourd'hui"
-        case .importantes: "importantes"
+        case .importantes: nombre < 2 ? "importante" : "importantes"
         }
     }
 }
@@ -204,6 +204,7 @@ public struct Reglages: Equatable, Sendable {
     public var verre = Verre.normal
     public var largeur = Largeur.normale
     public var surLeBureau = true
+    public var nombreDansLaBarre = true
     public var position = PositionFenetre.sousLesFenetres
 
     public init() {}
@@ -212,7 +213,7 @@ public struct Reglages: Equatable, Sendable {
 extension Reglages: Codable {
     private enum CodingKeys: String, CodingKey {
         case disposition, tri, espacement, seuil, importanceParDefaut, afficherEcheances, formatEcheance, miseEnAvant
-        case comptage, afficherLibelle, taille, theme, couleur, verre, largeur, surLeBureau, position
+        case comptage, afficherLibelle, taille, theme, couleur, verre, largeur, surLeBureau, nombreDansLaBarre, position
     }
 
     // Un réglage absent ou inconnu reprend sa valeur par défaut sans faire perdre les autres.
@@ -238,6 +239,7 @@ extension Reglages: Codable {
         verre = lire(.verre, verre)
         largeur = lire(.largeur, largeur)
         surLeBureau = lire(.surLeBureau, surLeBureau)
+        nombreDansLaBarre = lire(.nombreDansLaBarre, nombreDansLaBarre)
         position = lire(.position, position)
     }
 }

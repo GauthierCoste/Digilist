@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 APP="dist/Digilist.app"
 
 swift build -c release --product Digilist -Xswiftc -gnone
@@ -36,5 +36,6 @@ plutil -lint "$APP/Contents/Info.plist"
 xattr -cr "$APP"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
-ditto -c -k --keepParent "$APP" "dist/Digilist-$VERSION.zip"
+# Sans ces options, l'archive contient des fichiers ._ qui invalident la signature après unzip.
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "dist/Digilist-$VERSION.zip"
 echo "Fabriqué : $APP et dist/Digilist-$VERSION.zip"

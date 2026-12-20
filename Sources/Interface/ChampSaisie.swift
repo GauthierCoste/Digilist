@@ -28,7 +28,10 @@ struct ChampSaisie: NSViewRepresentable {
 
     func updateNSView(_ champ: VueChamp, context: Context) {
         let texte = controleur.etat.brouillon.texte
-        if champ.stringValue != texte { champ.stringValue = texte }
+        if champ.stringValue != texte {
+            champ.stringValue = texte
+            champ.currentEditor()?.undoManager?.removeAllActions()
+        }
         champ.font = police
         champ.textColor = encre
         champ.couleurCurseur = accent

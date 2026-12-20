@@ -3,14 +3,14 @@
 Todolist pour Mac, posée en permanence sur le bureau et accessible depuis la barre des menus. Elle n'a pas d'icône dans le Dock.
 
 - **Sur le bureau :** repliée, une pastille en verre avec le nombre de tâches à faire. Dépliée, une liste à niveaux illimités où tout se modifie sur place.
-- **Dans la barre des menus :** un clic sur l'icône ouvre la même liste par-dessus les fenêtres. Un clic ailleurs ou Échap la referme.
+- **Dans la barre des menus :** l'icône affiche en petit le nombre de tâches à faire. Un clic ouvre la même liste par-dessus les fenêtres. Un clic ailleurs ou Échap la referme.
 - **Au choix :** le réglage « Garder sur le bureau » la retire du bureau. Elle ne s'ouvre alors que par l'icône.
 
 ## Installer
 
 Il faut macOS 26 et un Mac à puce Apple.
 
-1. Télécharger `Digilist-1.0.0.zip` dans les [versions publiées](https://github.com/GauthierCoste/Digilist/releases), l'ouvrir, puis glisser `Digilist.app` dans Applications.
+1. Télécharger l'archive `Digilist` la plus récente dans les [versions publiées](https://github.com/GauthierCoste/Digilist/releases), l'ouvrir, puis glisser `Digilist.app` dans Applications.
 2. L'ouvrir. L'app n'est pas signée par un compte développeur Apple : macOS la bloque la première fois.
 3. Aller dans Réglages Système, Confidentialité et sécurité, puis cliquer sur « Ouvrir quand même ».
 

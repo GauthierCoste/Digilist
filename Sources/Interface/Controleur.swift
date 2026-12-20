@@ -25,6 +25,7 @@ final class Controleur: NSObject, NSWindowDelegate {
     @ObservationIgnored private let creerPanneau: () -> Panneau
     @ObservationIgnored var cadreIcone: () -> NSRect? = { nil }
     @ObservationIgnored private var heureDeRangement: TimeInterval = 0
+    @ObservationIgnored private var enDeplacement = false
     @ObservationIgnored let zones = RegistreZones()
     @ObservationIgnored let zoneListe = Repere()
     @ObservationIgnored private let verre = NSGlassEffectView()
@@ -142,18 +143,19 @@ final class Controleur: NSObject, NSWindowDelegate {
 
     private var ecran: NSScreen {
         if let icone = cadreIconeUtilisable, let sousLIcone = NSScreen.screens.first(where: { $0.frame.intersects(icone) }) { return sousLIcone }
-        let avecAncrage = etat.ancrage.flatMap { ancrage in NSScreen.screens.first { ancrage.estVisible(sur: $0.visibleFrame) } }
+        let avecAncrage = etat.ancrage.flatMap { ancrage in NSScreen.screens.first { ancrage.estVisible(sur: $0.frame) } }
         return avecAncrage ?? NSScreen.screens.first ?? NSScreen()
     }
 
     private var cadreIconeUtilisable: NSRect? { ouverteDepuisLaBarre ? cadreIcone() : nil }
 
     private var ancrageUtilisable: Ancrage {
+        let ecran = ecran
         let visible = ecran.visibleFrame
         if let icone = cadreIconeUtilisable {
-            return Ancrage(cote: .gauche, x: icone.midX - tailleVoulue.width / 2, haut: visible.maxY - 6)
+            return Ancrage(cote: .gauche, x: icone.midX - tailleVoulue.width / 2, haut: min(visible.maxY, icone.minY) - 6)
         }
-        if let ancrage = etat.ancrage, ancrage.estVisible(sur: visible) { return ancrage }
+        if let ancrage = etat.ancrage, ancrage.estVisible(sur: ecran.frame) { return ancrage }
         return .parDefaut(ecran: visible)
     }
 
@@ -167,6 +169,7 @@ final class Controleur: NSObject, NSWindowDelegate {
     }
 
     func ajusterFenetre(anime: Bool) {
+        guard !enDeplacement else { return }
         let cadre = ancrageUtilisable.cadre(taille: tailleVoulue, ecran: ecran.visibleFrame)
         guard cadre != panneau.frame else { return }
         if anime && panneau.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -193,9 +196,10 @@ final class Controleur: NSObject, NSWindowDelegate {
         case .sombre: NSAppearance(named: .darkAqua)
         }
         for fenetre in [panneau, panneauReglages].compactMap({ $0 }) {
-            fenetre.level = niveau
             fenetre.appearance = apparence
         }
+        panneau.level = niveau
+        panneauReglages?.level = .floating
         // Le verre choisit clair ou sombre d'après le fond d'écran et l'impose à son contenu.
         verre.contentView?.appearance = apparence ?? NSApp.effectiveAppearance
     }
@@ -204,13 +208,28 @@ final class Controleur: NSObject, NSWindowDelegate {
 
     private func echap() -> Bool {
         if etat.edition != nil { return false }
-        if reglagesOuverts { fermerReglages() } else if ouverteDepuisLaBarre { rangerDepuisLaBarre() } else if !etat.replie { etat.replier(true) } else { return false }
+        if reglagesOuverts { fermerReglages() } else if ouverteDepuisLaBarre { rangerDepuisLaBarre() } else if !etat.replie { replierSurLeBureau() } else { return false }
         return true
+    }
+
+    /// Repliée, la liste rend le clavier à l'app où l'utilisateur tapait.
+    private func replierSurLeBureau() {
+        // Avant de replier : retirer la fenêtre interromprait son changement de taille.
+        if panneau.isKeyWindow {
+            panneau.orderOut(nil)
+            panneau.orderFrontRegardless()
+        }
+        etat.replier(true)
+    }
+
+    private var texteAAnnulerDansLaSaisie: Bool {
+        guard let editeur = champSaisie?.currentEditor() else { return false }
+        return !etat.brouillon.texte.isEmpty || editeur.undoManager?.canUndo == true
     }
 
     /// Pendant la saisie d'un texte, Cmd+Z reste celui du texte.
     private func annuler() -> Bool {
-        guard etat.edition == nil, etat.enMain == nil, surimpression == nil, etat.brouillon.texte.isEmpty else { return false }
+        guard etat.edition == nil, etat.enMain == nil, surimpression == nil, !texteAAnnulerDansLaSaisie else { return false }
         etat.annuler()
         return true
     }
@@ -238,7 +257,7 @@ final class Controleur: NSObject, NSWindowDelegate {
     func basculerRepli() {
         if ouverteDepuisLaBarre { return rangerDepuisLaBarre() }
         fermerReglages()
-        etat.replier(!etat.replie)
+        if etat.replie { etat.replier(false) } else { replierSurLeBureau() }
     }
 
     func presserTache(_ id: Tache.ID, _ evenement: NSEvent, clic: @escaping () -> Void) {
@@ -248,18 +267,31 @@ final class Controleur: NSObject, NSWindowDelegate {
     }
 
     func presserImportance(_ cible: CibleImportance, _ evenement: NSEvent, _ zone: VueZone) {
+        // Une tâche en création encore sans titre serait supprimée.
+        if etat.liste.trouver(etat.edition?.id)?.enCreation == false { etat.finirEdition(garder: true) }
         panneau.suivi = SuiviEchelle(self, cible: cible, depart: evenement.positionEcran, ancre: zone.cadreEcran)
     }
 
-    fileprivate func deplacerFenetre(a origine: NSPoint) { panneau.setFrameOrigin(origine) }
+    fileprivate func deplacerFenetre(a origine: NSPoint) {
+        enDeplacement = true
+        panneau.setFrameOrigin(origine)
+    }
+
+    fileprivate func abandonnerDeplacement(origine: NSPoint) {
+        enDeplacement = false
+        panneau.setFrameOrigin(origine)
+        ajusterFenetre(anime: false)
+    }
 
     fileprivate func fixerFenetre() {
+        enDeplacement = false
         let centre = NSPoint(x: panneau.frame.midX, y: panneau.frame.midY)
         let sous = NSScreen.screens.first { $0.frame.contains(centre) } ?? ecran
         let cadre = panneau.frame.ramene(dans: sous.visibleFrame)
         panneau.setFrame(cadre, display: true)
         etat.ancrage = Ancrage(cadre: cadre, ecran: sous.visibleFrame)
-        placerReglages(aCoteDe: cadre)
+        ajusterFenetre(anime: true)
+        placerReglages(aCoteDe: panneau.frame)
     }
 
     fileprivate func montrerEtiquette(_ texte: String, en point: NSPoint) {
@@ -312,6 +344,7 @@ final class Controleur: NSObject, NSWindowDelegate {
     }
 
     private func ouvrirSurimpression(_ fenetre: Panneau, abandonner: @escaping () -> Void) {
+        surimpression?.abandonner()
         surimpression = Surimpression(panneau: fenetre, abandonner: abandonner)
         etat.surimpressionOuverte = true
         fenetre.surEchap = {
@@ -386,6 +419,8 @@ final class Controleur: NSObject, NSWindowDelegate {
             fermerReglages()
             return true
         }
+        fenetre.surAnnuler = { [unowned self] in annuler() }
+        demarrage.relire()
         fenetre.setContentSize(CGSize(width: 330, height: min(VueReglages.hauteur, ecranDuWidget.height - 56)))
         panneauReglages = fenetre
         reglagesOuverts = true
@@ -464,7 +499,7 @@ final class SuiviFenetre: SuiviSouris {
     }
 
     func relacher(en point: NSPoint) { controleur.fixerFenetre() }
-    func abandonner() { controleur.deplacerFenetre(a: origine) }
+    func abandonner() { controleur.abandonnerDeplacement(origine: origine) }
 }
 
 final class SuiviTache: SuiviSouris {

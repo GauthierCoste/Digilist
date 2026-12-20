@@ -155,7 +155,6 @@ private struct CaseJour: View {
             Text("\(jour.jour)")
                 .fontWeight(choisi || estAujourdhui ? .bold : .regular)
                 .foregroundStyle(Color(couleur))
-                .opacity(jour.mois != modele.jour.mois && !choisi ? 0.7 : 1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32 * style.u)
                 .background(choisi ? Color(p.accent) : survol ? Color(p.accentDoux) : .clear, in: forme)
@@ -228,7 +227,7 @@ struct VueEchelle: View {
             .monospacedDigit()
             .foregroundStyle(Color(couleur))
             .scaleEffect(max(0.42, 1 - ecart * 0.4))
-            .opacity(max(0.62, 1 - ecart * 0.17))
+            .opacity(max(0.75, 1 - ecart * 0.17))
     }
 }
 
@@ -238,7 +237,7 @@ struct VueReglages: View {
     let controleur: Controleur
     @Environment(\.style) private var style
 
-    static let hauteur: CGFloat = 1046
+    static let hauteur: CGFloat = 1082
 
     var body: some View {
         @Bindable var etat = controleur.etat
@@ -293,6 +292,7 @@ struct VueReglages: View {
                     Bloc("Sur le Mac") {
                         Interrupteur("Garder sur le bureau", Binding(get: { etat.reglages.surLeBureau }, set: { controleur.garderSurLeBureau($0) }))
                         Liste("Position", $etat.reglages.position).disabled(!etat.reglages.surLeBureau)
+                        Interrupteur("Nombre dans la barre", $etat.reglages.nombreDansLaBarre)
                         OptionDemarrage(demarrage: controleur.demarrage)
                     }
                     Button("Revenir aux réglages par défaut") {
@@ -338,6 +338,7 @@ struct VueReglages: View {
         let titre: String
         let commande: Commande
         @Environment(\.isEnabled) private var actif
+        @Environment(\.style) private var style
 
         init(_ titre: String, @ViewBuilder commande: () -> Commande) {
             self.titre = titre
@@ -346,12 +347,11 @@ struct VueReglages: View {
 
         var body: some View {
             HStack(spacing: 12) {
-                Text(titre).lineLimit(1).fixedSize().accessibilityHidden(true)
+                Text(titre).foregroundStyle(Color(actif ? style.palette.encre : style.palette.doux)).lineLimit(1).fixedSize().accessibilityHidden(true)
                 Spacer(minLength: 0)
                 commande.labelsHidden()
             }
             .frame(minHeight: 36)
-            .opacity(actif ? 1 : 0.45)
         }
     }
 

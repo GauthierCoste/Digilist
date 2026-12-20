@@ -51,7 +51,7 @@ Avant correction, le pire contraste du thème clair sur fond noir était de 2,4 
 ## Arborescence
 | Règle | État |
 |---|---|
-| Se souvenir des groupes ouverts | Dans la session. Entre deux lancements : à faire |
+| Se souvenir des groupes ouverts | Fait, y compris entre deux lancements |
 | Cliquer un titre pour le modifier | Fait |
 | Navigation aux flèches | À valider |
 | **Éviter** de rendre courants plus de 10 niveaux | Possible, mais le décalage est réduit après 5 |

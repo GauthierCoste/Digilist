@@ -86,8 +86,10 @@ public final class Etat {
     @ObservationIgnored private var historique: [[Tache]] = []
     @ObservationIgnored private var prochainId = 1
     @ObservationIgnored private var compteurJetons = 0
+    @ObservationIgnored private var jetonsDepart: [Tache.ID: Int] = [:]
     @ObservationIgnored private var disparitionAvis: Task<Void, Never>?
     @ObservationIgnored private let stockage: Stockage
+    private static let avisEchec = Avis(texte: "Enregistrement impossible", annulable: false)
     private enum Ecriture { case pendantChargement, autorisee, bloquee }
     @ObservationIgnored private var ecriture = Ecriture.pendantChargement
     @ObservationIgnored private let dureeAvis: Duration
@@ -148,9 +150,10 @@ public final class Etat {
         contenu.ancrage = ancrage
         do {
             try stockage.ecrire(contenu)
+            if avis == Self.avisEchec { fermerAvis() }
         } catch {
             disparitionAvis?.cancel()
-            avis = Avis(texte: "Enregistrement impossible", annulable: false)
+            avis = Self.avisEchec
         }
     }
 
@@ -201,7 +204,10 @@ public final class Etat {
     public var compteur: Int { listeAffichee.compter(reglages.comptage, seuil: reglages.seuil, aujourdhui: aujourdhui) }
     public var nombreTerminees: Int { liste.taches.filter(\.terminee).count }
     public var groupesMontres: [Tache] { liste.taches.filter { estMontree($0) && estGroupeMontre($0.id) } }
-    public var unGroupeEstOuvert: Bool { groupesMontres.contains { groupesOuverts.contains($0.id) } }
+    public var unGroupeEstOuvert: Bool { lignesArbre.contains(where: \.ouverte) }
+
+    /// Absent quand il n'y a rien à faire ou que le réglage est éteint.
+    public var nombreDansLaBarre: Int? { reglages.nombreDansLaBarre && compteur > 0 ? compteur : nil }
 
     /// Où la saisie rapide range la tâche : au premier niveau, dans le dossier ouvert ou dans le groupe filtré.
     public var destinationSaisie: Tache? {
@@ -320,13 +326,22 @@ public final class Etat {
         }
         let branche = liste.terminer(id)
         partantes.formUnion(branche)
+        compteurJetons += 1
+        let jeton = compteurJetons
+        for membre in branche { jetonsDepart[membre] = jeton }
         avertir("Tâche terminée")
         apresChangement()
         Task { [weak self, dureeDepart] in
             try? await Task.sleep(for: dureeDepart)
             while self?.estOccupe == true { try? await Task.sleep(for: .milliseconds(200)) }
-            self?.partantes.subtract(branche)
+            self?.retirerPartantes(jeton: jeton)
         }
+    }
+
+    private func retirerPartantes(jeton: Int) {
+        let parties = jetonsDepart.filter { $0.value == jeton }.keys
+        partantes.subtract(parties)
+        for partie in parties { jetonsDepart[partie] = nil }
     }
 
     private var estOccupe: Bool { edition != nil || enMain != nil || surimpressionOuverte }

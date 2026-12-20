@@ -48,7 +48,7 @@ private struct VueEntete: View {
 
     var body: some View {
         let u = style.u
-        let libelle = etat.reglages.comptage.libelle
+        let libelle = etat.reglages.comptage.libelle(pour: etat.compteur)
         HStack(spacing: 0) {
             HStack(spacing: 8 * u) {
                 Text("\(etat.compteur)").font(style.police(26, .bold)).monospacedDigit().tracking(-0.8 * u)
@@ -67,6 +67,11 @@ private struct VueEntete: View {
         .frame(width: controleur.replie ? nil : controleur.largeurDeplie, height: Mesures.tete * u)
         .allowsHitTesting(false)
         .background(Zone(pression: { evenement, _ in controleur.presserEntete(evenement) }))
+        .focusable(interactions: .activate)
+        .onKeyPress(keys: [.return, .space]) { _ in
+            controleur.basculerRepli()
+            return .handled
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(etat.compteur) \(libelle)")
         .accessibilityHint(controleur.replie ? "Déplier la liste" : "Replier la liste")
@@ -181,13 +186,7 @@ private struct VueListe: View {
                 controleur.decalageListe = max(0, valeurs[0])
                 resteAuDessous = valeurs[1] > 2
             }
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [controleur.decalageListe > 2 ? .clear : .black, .black], startPoint: .top, endPoint: .bottom).frame(height: 14 * u)
-                    Color.black
-                    LinearGradient(colors: [.black, resteAuDessous ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: 14 * u)
-                }
-            }
+            .mask { MasqueDefilement(controleur: controleur, resteAuDessous: resteAuDessous) }
             .background(Zone(repere: controleur.zoneListe))
             .onChange(of: etat.miseEnEvidence) { _, nouvelle in
                 guard let id = nouvelle?.id else { return }
@@ -216,8 +215,24 @@ private struct VueListe: View {
     private var mouvement: Animation? { reduireAnimations ? nil : .rangement }
 }
 
+/// Vue à part : sinon chaque pas de défilement recalculerait toute la liste.
+private struct MasqueDefilement: View {
+    let controleur: Controleur
+    let resteAuDessous: Bool
+
+    var body: some View {
+        let hauteur = 14 * controleur.etat.reglages.taille.echelle
+        VStack(spacing: 0) {
+            LinearGradient(colors: [controleur.decalageListe > 2 ? .clear : .black, .black], startPoint: .top, endPoint: .bottom).frame(height: hauteur)
+            Color.black
+            LinearGradient(colors: [.black, resteAuDessous ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: hauteur)
+        }
+    }
+}
+
 private struct VuePied: View {
     @Environment(Controleur.self) private var controleur
+    @Environment(\.accessibilityReduceMotion) private var reduireAnimations
     @Environment(Etat.self) private var etat
     @Environment(\.style) private var style
 
@@ -234,14 +249,22 @@ private struct VuePied: View {
             }
         }
         .overlay(alignment: .top) {
-            if let avis = etat.avis {
-                VueAvis(avis: avis)
-                    .padding(.horizontal, 10 * u)
-                    .offset(y: -44 * u)
-                    .transition(.opacity.combined(with: .offset(y: 8)))
+            // Hauteur nulle, contenu aligné en bas : l'avis grandit vers le haut sans recouvrir le pied.
+            ZStack {
+                if let avis = etat.avis {
+                    VueAvis(avis: avis)
+                        .padding(.horizontal, 10 * u)
+                        .transition(.opacity.combined(with: .offset(y: 8)))
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: 0, alignment: .bottom)
+            .offset(y: -8 * u)
         }
-        .animation(.easeOut(duration: 0.2), value: etat.avis)
+        .animation(reduireAnimations ? nil : .easeOut(duration: 0.2), value: etat.avis)
+        .onChange(of: etat.avis) { _, avis in
+            if let avis { AccessibilityNotification.Announcement(avis.texte).post() }
+        }
     }
 
     private var commandes: some View {
@@ -279,6 +302,7 @@ private struct VuePied: View {
 /// Interrupteur de la maquette.
 struct Bascule: ToggleStyle {
     @Environment(\.style) private var style
+    @Environment(\.accessibilityReduceMotion) private var reduireAnimations
 
     func makeBody(configuration: Configuration) -> some View {
         let u = style.u
@@ -290,7 +314,7 @@ struct Bascule: ToggleStyle {
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle().fill(.white).shadow(color: .black.opacity(0.3), radius: 1.5 * u, y: 1).padding(2.5 * u)
                     }
-                    .animation(.easeOut(duration: 0.2), value: configuration.isOn)
+                    .animation(reduireAnimations ? nil : .easeOut(duration: 0.2), value: configuration.isOn)
                 configuration.label.lineLimit(1)
             }
             .contentShape(.rect)
@@ -309,7 +333,7 @@ private struct VueAvis: View {
         let u = style.u
         let p = style.palette
         HStack(spacing: 12 * u) {
-            Text(avis.texte).lineLimit(1).truncationMode(.middle).help(avis.texte)
+            Text(avis.texte).lineLimit(avis.annulable ? 1 : 2).truncationMode(.middle).help(avis.texte)
             Spacer(minLength: 0)
             Button(avis.annulable ? "Annuler" : "Fermer") { avis.annulable ? etat.annuler() : etat.fermerAvis() }
                 .buttonStyle(BoutonDiscret(hauteur: 26 * u, rayon: 11 * u, marge: 10 * u, fond: Color(p.lienAvis).opacity(0.16)))
@@ -320,7 +344,8 @@ private struct VueAvis: View {
         .foregroundStyle(Color(p.surAvis))
         .padding(.leading, 14 * u)
         .padding(.trailing, 6 * u)
-        .frame(height: 36 * u)
+        .padding(.vertical, 2 * u)
+        .frame(minHeight: 36 * u)
         .background(Color(p.avis), in: .rect(cornerRadius: 17 * u))
         .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
     }

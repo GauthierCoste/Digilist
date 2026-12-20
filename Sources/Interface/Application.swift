@@ -18,7 +18,7 @@ final class Demarrage {
 
     func relire() {
         guard let service else { return }
-        actif = service.status == .enabled
+        actif = service.status == .enabled || service.status == .requiresApproval
         message = service.status == .requiresApproval ? "À autoriser dans Réglages Système, Général, Ouverture." : nil
     }
 
@@ -27,7 +27,9 @@ final class Demarrage {
             actif = oui
             return
         }
-        guard oui != (service.status == .enabled) else { return }
+        // L'utilisateur a pu changer ce réglage dans Réglages Système depuis la dernière lecture.
+        relire()
+        guard oui != actif else { return }
         do {
             if oui { try service.register() } else { try service.unregister() }
             relire()
@@ -40,7 +42,7 @@ final class Demarrage {
 
 public final class Application: NSObject, NSApplicationDelegate {
     private var controleur: Controleur?
-    private var iconeBarre: NSStatusItem?
+    private var iconeBarre: IconeBarre?
     private var signalArret: DispatchSourceSignal?
 
     public static func lancer() {
@@ -56,7 +58,7 @@ public final class Application: NSObject, NSApplicationDelegate {
         let etat = Etat(stockage: Stockage(dossier: Stockage.dossierParDefaut))
         let controleur = Controleur(etat: etat, demarrage: Demarrage(service: .mainApp))
         self.controleur = controleur
-        creerIconeBarre()
+        iconeBarre = IconeBarre(controleur: controleur)
         controleur.placerSurLeBureau()
         quitterProprementSurSignal()
     }
@@ -95,43 +97,5 @@ public final class Application: NSObject, NSApplicationDelegate {
         principal.addItem(NSMenuItem())
         principal.addItem(element)
         return principal
-    }
-
-    private func creerIconeBarre() {
-        let icone = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        icone.button?.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "Digilist")
-        icone.button?.target = self
-        icone.button?.action = #selector(cliquerIcone)
-        icone.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
-        controleur?.cadreIcone = { [weak icone] in
-            guard let bouton = icone?.button else { return nil }
-            return bouton.window?.convertToScreen(bouton.convert(bouton.bounds, to: nil))
-        }
-        iconeBarre = icone
-    }
-
-    @objc private func cliquerIcone() {
-        let evenement = NSApp.currentEvent
-        let secondaire = evenement?.type == .rightMouseUp || evenement?.modifierFlags.contains(.control) == true
-        if secondaire { montrerMenu() } else { controleur?.cliquerIcone() }
-    }
-
-    private func montrerMenu() {
-        guard let icone = iconeBarre, let controleur else { return }
-        let menu = NSMenu()
-        let bureau = menu.addItem(withTitle: "Garder sur le bureau", action: #selector(basculerBureau), keyEquivalent: "")
-        bureau.target = self
-        bureau.state = controleur.etat.reglages.surLeBureau ? .on : .off
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quitter Digilist", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        // Un menu attaché en permanence remplacerait l'ouverture de la liste au clic simple.
-        icone.menu = menu
-        icone.button?.performClick(nil)
-        icone.menu = nil
-    }
-
-    @objc private func basculerBureau() {
-        guard let controleur else { return }
-        controleur.garderSurLeBureau(!controleur.etat.reglages.surLeBureau)
     }
 }

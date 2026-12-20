@@ -56,13 +56,18 @@ Le champ du haut ajoute au premier niveau, ou dans le groupe ouvert (B) ou filtr
 ## Tâches terminées
 Un interrupteur en bas, éteint par défaut. Allumé, elles apparaissent barrées à leur place, en bas de leur niveau.
 
+## Barre des menus
+L'app n'a pas d'icône dans le Dock. Dans la barre des menus, son icône affiche en petit le nombre de tâches à faire.
+- Clic : la même liste s'ouvre sous l'icône, dépliée, par-dessus les fenêtres, le curseur dans la saisie rapide. Échap, un clic ailleurs, sur l'en-tête ou sur l'icône la referme.
+- Clic droit : garder sur le bureau, quitter.
+
 ## Tout ouvrir / tout fermer
 Un seul bouton en bas, en arborescence. Il ferme tout si au moins un groupe est ouvert, sinon il ouvre tous les niveaux.
 
 ## Échéance
 - Au survol d'une tâche sans date, une icône calendrier apparaît à côté du +. Sur une tâche datée, on clique la date.
 - Le calendrier propose Aujourd'hui, Demain, Lundi (le prochain) et le mois. Flèches et Entrée au clavier, Échap ferme. « Retirer l'échéance » si une date est posée.
-- Sous le titre : Hier, Aujourd'hui, Demain, le jour de la semaine jusqu'à 6 jours, puis « 5 janv. ». Au-delà d'un jour de retard : « Retard de 3 jours ».
+- Sous le titre : Hier, Aujourd'hui, Demain, le jour de la semaine jusqu'à 6 jours, puis « 5 janv. », avec l'année au-delà de 300 jours ou de 60 jours de retard. Au-delà d'un jour de retard : « Retard de 3 jours ».
 - En rouge si elle est dépassée, en couleur à partir de la veille (réglable).
 - Un groupe peut avoir sa propre échéance. La saisie rapide permet aussi d'en poser une.
 
@@ -79,7 +84,7 @@ Le bouton en bas à droite ouvre une fenêtre à côté du widget : chaque chang
 | Échéances | Afficher les échéances | **Oui**, Non |
 | Échéances | Format | **Demain, Mardi...**, 21 déc. |
 | Échéances | Mettre en avant | Le jour même, **La veille**, 3 jours avant, 1 semaine avant |
-| Widget replié | Compter | **Toutes les tâches**, Aujourd'hui et retards, Les importantes |
+| Widget replié | Compter | **Toutes les tâches**, Aujourd'hui, retards, Les importantes |
 | Widget replié | Afficher le libellé | **Oui**, Non |
 | Apparence | Taille d'affichage | Compact (88 %), **Standard**, Confort (114 %), Grand (130 %) |
 | Apparence | Thème | **Comme le Mac**, Clair, Sombre |
@@ -87,6 +92,7 @@ Le bouton en bas à droite ouvre une fenêtre à côté du widget : chaque chang
 | Apparence | Verre | Transparent, **Normal**, Opaque |
 | Apparence | Largeur | Étroite, **Normale**, Large |
 | Sur le Mac | Garder sur le bureau | **Oui**, Non : la liste n'existe alors que par l'icône de la barre des menus |
+| Sur le Mac | Nombre dans la barre | **Oui**, Non : le nombre de tâches, en petit à côté de l'icône, selon le réglage « Compter ». Rien à faire : pas de nombre |
 | Sur le Mac | Position | **Sous les fenêtres**, Au-dessus des fenêtres |
 | Sur le Mac | Lancer à l'ouverture | Oui, **Non** |
 

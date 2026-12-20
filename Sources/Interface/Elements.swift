@@ -58,6 +58,9 @@ struct Titre: View {
     @Environment(\.style) private var style
     @Environment(\.accessibilityReduceMotion) private var reduireAnimations
 
+    private static let f2 = KeyEquivalent("\u{F705}")
+    @State private var repere = Repere()
+
     var body: some View {
         if let edition = etat.edition, edition.id == tache.id { editeur(edition) } else { lecture }
     }
@@ -84,6 +87,7 @@ struct Titre: View {
     }
 
     private var lecture: some View {
+        let debord = 3 * style.u
         let enDepart = etat.partantes.contains(tache.id)
         let passee = tache.terminee && !enDepart
         let texte = Text(tache.texte).font(style.police(taille, passee ? .regular : graisse))
@@ -96,12 +100,14 @@ struct Titre: View {
             .fixedSize(horizontal: false, vertical: true)
             .allowsHitTesting(false)
             .background(Zone(curseur: .iBeam, pression: { evenement, zone in
-                let point = zone.convert(evenement.locationInWindow, from: nil)
+                var point = zone.convert(evenement.locationInWindow, from: nil)
+                point.y -= debord
                 let editer = { etat.editer(tache.id, pointDuClic: point) }
                 if deplacable { controleur.presserTache(tache.id, evenement, clic: editer) } else { editer() }
-            }))
+            }).padding(.vertical, -debord))
+            .background(Zone(repere: repere))
             .focusable(interactions: .activate)
-            .onKeyPress(.return) {
+            .onKeyPress(keys: [.return, Self.f2]) { _ in
                 etat.editer(tache.id)
                 return .handled
             }
@@ -109,7 +115,15 @@ struct Titre: View {
             .accessibilityHint("Modifier le titre")
             .accessibilityAction { etat.editer(tache.id) }
             .accessibilityAction(named: "Supprimer") { etat.supprimer(tache.id) }
-            .accessibilityAction(named: "Ajouter une sous-tâche") { etat.creerSousTache(dans: tache.id) }
+            .accessibilityActions {
+                if !tache.terminee, etat.reglages.afficherEcheances {
+                    Button(tache.echeance == nil ? "Ajouter une échéance" : "Changer l'échéance") { controleur.ouvrirCalendrier(pour: tache.id, repere: repere) }
+                }
+                // Une tâche en création n'a pas de tuile en mosaïque.
+                if !tache.terminee, etat.reglages.disposition != .mosaique {
+                    Button("Ajouter une sous-tâche") { etat.creerSousTache(dans: tache.id) }
+                }
+            }
     }
 }
 
@@ -249,13 +263,13 @@ struct BoutonEcheance: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .buttonStyle(BoutonDiscret(hauteur: 20 * u, rayon: 7 * u, marge: 5 * u, fond: Color(p.voile(0.75))))
+            .buttonStyle(BoutonDiscret(hauteur: max(20, 20 * u), rayon: 7 * u, marge: 5 * u, fond: Color(p.voile(0.75))))
             .padding(.horizontal, -5 * u)
             .padding(.vertical, -2 * u)
             .background(Zone(repere: repere))
             .disabled(!proximiteVisible)
             .help(complet)
-            .accessibilityLabel("Échéance : \(complet)")
+            .accessibilityLabel(proximiteVisible && echeance < etat.aujourdhui ? "Échéance en retard : \(complet)" : "Échéance : \(complet)")
         } else {
             BoutonOutil(dessin: .calendrier, aide: "Ajouter une échéance", action: ouvrir).background(Zone(repere: repere))
         }
@@ -288,19 +302,22 @@ struct Outils: View {
     var avecAjout = true
     @Environment(Etat.self) private var etat
     @Environment(\.style) private var style
+    @FocusState private var outilActif: Outil?
+
+    private enum Outil { case echeance, ajout }
 
     var body: some View {
         if !tache.terminee, !tache.enCreation {
             HStack(spacing: 0) {
                 if tache.echeance == nil, etat.reglages.afficherEcheances {
-                    BoutonEcheance(id: tache.id, echeance: nil)
+                    BoutonEcheance(id: tache.id, echeance: nil).focused($outilActif, equals: .echeance)
                 }
                 if avecAjout {
-                    BoutonOutil(dessin: .plus, aide: "Ajouter une sous-tâche") { etat.creerSousTache(dans: tache.id) }
+                    BoutonOutil(dessin: .plus, aide: "Ajouter une sous-tâche") { etat.creerSousTache(dans: tache.id) }.focused($outilActif, equals: .ajout)
                 }
             }
             .padding(.horizontal, -6 * style.u)
-            .opacity(visibles && etat.enMain == nil ? 1 : 0)
+            .opacity((visibles || outilActif != nil) && etat.enMain == nil ? 1 : 0)
         }
     }
 }
@@ -349,6 +366,7 @@ struct FondDeTache: ViewModifier {
     let rayon: CGFloat
     let repos: Teinte?
     let survole: Teinte
+    var accepteDepot = true
     @Binding var survol: Bool
     let clic: () -> Void
     @Environment(Controleur.self) private var controleur
@@ -362,7 +380,7 @@ struct FondDeTache: ViewModifier {
         let fond = visee ? p.voile(0.85) : survol && etat.enMain == nil ? survole : repos
         let forme = RoundedRectangle(cornerRadius: rayon)
         content
-            .background(Zone(depot: .tache(tache.id), curseur: .openHand, registre: controleur.zones, survol: { survol = $0 }, pression: { evenement, _ in
+            .background(Zone(depot: accepteDepot ? .tache(tache.id) : nil, curseur: .openHand, registre: controleur.zones, survol: { survol = $0 }, pression: { evenement, _ in
                 if tache.enCreation { return }
                 controleur.presserTache(tache.id, evenement, clic: clic)
             }))

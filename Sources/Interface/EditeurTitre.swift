@@ -36,11 +36,15 @@ struct EditeurTitre: NSViewRepresentable {
     final class Coordinateur: NSObject, NSTextViewDelegate {
         private let etat: Etat
         private let jeton: Int
+        private let annulation = UndoManager()
 
         init(etat: Etat, jeton: Int) {
             self.etat = etat
             self.jeton = jeton
         }
+
+        /// Sans pile propre à chaque titre, Cmd+Z reprendrait la frappe du titre précédent.
+        func undoManager(for view: NSTextView) -> UndoManager? { annulation }
 
         func textDidChange(_ notification: Notification) {
             guard let vue = notification.object as? NSTextView else { return }

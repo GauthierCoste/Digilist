@@ -12,11 +12,7 @@ Version retenue par Gauthier le 20/12/2026 : trois plaques de verre en cascade, 
 | `digilist-premier-plan.svg` | Motif à plat sans fond, pour Icon Composer |
 
 ## Utilisation
-Dans le script qui fabrique `Digilist.app` :
-
-1. Copier `icone/Digilist.icns` dans `Contents/Resources/`.
-2. Ajouter à `Info.plist` : `<key>CFBundleIconFile</key><string>Digilist</string>`
-3. Signer l'app après la copie, pas avant.
+`scripts/construire.sh` copie `Digilist.icns` dans l'app et la déclare dans `Info.plist`, avant la signature.
 
 Pour régénérer le `.icns` sur le Mac : `iconutil -c icns Digilist.iconset -o Digilist.icns`
 

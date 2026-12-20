@@ -68,7 +68,7 @@ public struct Palette: Equatable, Sendable {
             surAccent = RVB(0x0c1c28)
             encre = RVB(0xf1f6f9)
             doux = RVB(0xb9cad6)
-            retard = RVB(0xff9d7d)
+            retard = RVB(0xffa98c)
             surRetard = RVB(0x2b0d04)
             solide = RVB(0x1b303f)
             avis = RVB(0xe8f1f6)
@@ -78,7 +78,8 @@ public struct Palette: Equatable, Sendable {
             gris = Teinte(rvb: RVB(0xc8e1f0), opacite: 0.28)
             teinteVerre = RVB(0x0c1d2a)
             voileRVB = RVB(0xbedcee)
-            forceVoile = 0.13
+            // Sur un verre transparent, un voile plus fort ferait passer les dates survolées sous 4,5 de contraste.
+            forceVoile = verre == .transparent && !reduireTransparence ? 0.08 : 0.13
         } else {
             accent = couleur.rvb
             surAccent = .blanc
