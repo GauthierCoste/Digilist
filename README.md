@@ -46,3 +46,7 @@ Les tâches et les réglages sont dans `~/Library/Application Support/Digilist/d
 | `docs/design.md` | Bonnes pratiques de design suivies, avec leurs sources |
 | `docs/technique.md` | Choix techniques |
 | `maquette/maquette-todo-bureau.html` | La maquette, référence pour l'apparence et les gestes |
+
+## Licence
+
+[MIT](LICENSE)
