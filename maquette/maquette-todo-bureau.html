@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette - Todo de bureau</title>
+<style>
+:root{--acc:#0b5c78;--accent:var(--acc);--sur-accent:#fff;--encre:#10202e;--doux:#2b3f50;--trait:rgba(16,32,46,.16);--survol:rgb(var(--v)/calc(.34*var(--k)));--braise:#a32f0f;--sur-braise:#fff;
+  --v:255 255 255;--k:1;--g:255 255 255;--opacite:.88;--fin:.55;--solide:#fff;--avis:#10202e;--sur-avis:#fff;--lien-avis:#a9dcea;--gris:rgba(16,32,46,.28);
+  --u:1px;--large:360px;--pas:7px;
+  --accent-doux:color-mix(in srgb,var(--accent) 16%,var(--solide));--braise-doux:color-mix(in srgb,var(--braise) 18%,var(--solide))}
+:root[data-theme=sombre]{--accent:color-mix(in srgb,var(--acc) 28%,#e2f4fb);--sur-accent:#0c1c28;--encre:#f1f6f9;--doux:#b9cad6;--trait:rgba(200,225,240,.2);--braise:#ff9d7d;--sur-braise:#2b0d04;
+  --v:190 220 238;--k:.13;--g:12 29 42;--fin:.68;--plus:.05;--solide:#1b303f;--avis:#e8f1f6;--sur-avis:#10202e;--lien-avis:#0b5c78;--gris:rgba(200,225,240,.28)}
+#widget,#calendrier{color:var(--encre);font-size:calc(14*var(--u))}
+#reglages{--u:1px;color:var(--encre)}
+:root[data-theme=sombre] :is(#widget,#reglages){color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--encre);overflow:hidden;user-select:none;-webkit-user-select:none}
+.fond{position:fixed;inset:0;width:100%;height:100%}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* Verre */
+#widget{position:fixed;top:28px;right:28px;width:var(--large);max-width:calc(100vw - calc(32*var(--u)));height:var(--h,calc(56*var(--u)));max-height:calc(100vh - 56px);border-radius:calc(26*var(--u));overflow:hidden;
+  background:rgb(var(--g)/calc(var(--opacite) + var(--plus,0)));
+  -webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:0 calc(18*var(--u)) calc(44*var(--u)) rgba(8,30,48,.28),0 2px calc(6*var(--u)) rgba(8,30,48,.14),inset 0 1px 0 rgb(var(--v)/calc(.9*var(--k))),inset 0 0 0 1px rgb(var(--v)/calc(.42*var(--k))),inset 0 calc(-10*var(--u)) calc(22*var(--u)) calc(-14*var(--u)) rgb(var(--v)/calc(.8*var(--k)));
+  transition:width .38s cubic-bezier(.3,1.25,.5,1),height .38s cubic-bezier(.3,1.1,.5,1),background .3s}
+#widget.replie{width:var(--w,calc(132*var(--u)));background:linear-gradient(160deg,rgb(var(--g)/calc(var(--fin) + .16)),rgb(var(--g)/var(--fin)) 50%,rgb(var(--g)/calc(var(--fin) + .08)))}
+#widget.replie:hover{background:rgb(var(--g)/calc(var(--fin) + .2))}
+
+#tete{width:100%;height:calc(56*var(--u));padding:0 calc(20*var(--u));display:flex;align-items:center;gap:calc(8*var(--u));text-align:left;white-space:nowrap;border-radius:calc(26*var(--u))}
+#tete:focus-visible{outline-offset:calc(-4*var(--u))}
+#compte{font-size:calc(26*var(--u));font-weight:680;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#libelle{font-size:calc(15*var(--u));font-weight:500}
+#tete svg{margin-left:auto;width:calc(16*var(--u));height:calc(16*var(--u));fill:none;stroke:var(--doux);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.replie #tete svg{display:none}
+#corps{position:relative;width:var(--large);max-width:calc(100vw - calc(32*var(--u)));display:flex;flex-direction:column;max-height:calc(100vh - 56px - calc(56*var(--u)));transition:opacity .2s .1s}
+.replie #corps{opacity:0;visibility:hidden;transition:opacity .1s,visibility 0s .1s}
+
+/* Saisie rapide : une ligne, le chiffre au bout */
+#ajout{flex:none;display:flex;align-items:center;margin:0 calc(12*var(--u)) calc(8*var(--u));padding-right:calc(13*var(--u));background:rgb(var(--v)/calc(.5*var(--k)));border:1px solid rgb(var(--v)/calc(.65*var(--k)));border-radius:calc(14*var(--u))}
+#ajout:focus-within{border-color:var(--accent)}
+#nouvelle{flex:1;min-width:0;height:calc(40*var(--u));padding:0 calc(14*var(--u));border:0;background:none;outline:0;user-select:text;-webkit-user-select:text}
+#nouvelle::placeholder{color:var(--doux);opacity:1}
+#ajout .note{opacity:0;transition:opacity .15s}
+#ajout:focus-within .note,#ajout.plein .note{opacity:1}
+
+#defile.haut{--mh:calc(14*var(--u))}#defile.bas{--mb:calc(14*var(--u))}
+#defile{-webkit-mask:linear-gradient(transparent,#000 var(--mh,0px),#000 calc(100% - var(--mb,0px)),transparent);mask:linear-gradient(transparent,#000 var(--mh,0px),#000 calc(100% - var(--mb,0px)),transparent);overflow-y:auto;padding:0 calc(8*var(--u)) calc(10*var(--u));min-height:0}
+ul{list-style:none;padding:0}
+.rang{display:flex;align-items:center;gap:calc(11*var(--u));padding:var(--pas) calc(12*var(--u)) var(--pas) calc(10*var(--u));border-radius:calc(12*var(--u));cursor:grab}
+.rang:hover{background:var(--survol)}
+.pli{flex:none;width:calc(24*var(--u));height:calc(24*var(--u));margin:0 calc(-8*var(--u));display:grid;place-items:center;border-radius:calc(6*var(--u))}
+.chev{display:block;width:calc(12*var(--u));height:calc(12*var(--u));fill:none;stroke:var(--doux);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+button.pli:hover{background:rgb(var(--v)/calc(.6*var(--k)))}
+button.pli:hover .chev{stroke:var(--encre)}
+.pli[aria-expanded=true] .chev{transform:rotate(90deg)}
+.coche{appearance:none;-webkit-appearance:none;flex:none;width:calc(20*var(--u));height:calc(20*var(--u));margin:0;border:1.6px solid var(--doux);border-radius:50%;display:grid;place-items:center;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+.coche{position:relative}.coche::before{content:"";position:absolute;inset:calc(-4*var(--u))}
+.coche:hover{border-color:var(--accent);box-shadow:0 0 0 calc(4*var(--u)) color-mix(in srgb,var(--accent) 18%,transparent)}
+.coche:checked{background:var(--accent);border-color:var(--accent)}
+.coche:checked::after{content:"";width:calc(9*var(--u));height:calc(5*var(--u));border:solid var(--sur-accent);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.part .coche{animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.6)}60%{transform:scale(1.18)}}
+.quoi{flex:1;min-width:0}
+.nom{font-weight:500;overflow-wrap:anywhere;cursor:text;border-radius:calc(4*var(--u));outline-offset:calc(3*var(--u))}
+.groupe .nom{font-weight:680}
+.nom[contenteditable]{outline:0;user-select:text;-webkit-user-select:text;box-shadow:0 2px 0 var(--accent);border-radius:0;white-space:pre-wrap}
+.nom[contenteditable]:empty{display:inline-block;min-width:calc(150*var(--u))}
+.nom[contenteditable]:empty::before{content:"Nouvelle sous-tâche";color:var(--doux);font-weight:400}
+.detail{display:block;font-size:.86em;color:var(--doux)}
+.fait .nom{text-decoration:line-through;color:var(--doux);font-weight:400}
+.part .nom{text-decoration:none;background:linear-gradient(var(--doux),var(--doux)) 0 55%/0 1.5px no-repeat;animation:barre .35s .08s ease-out forwards}
+@keyframes barre{to{background-size:100% 1.5px}}
+.plus{flex:none;width:calc(24*var(--u));height:calc(26*var(--u));margin:0 calc(-6*var(--u));border-radius:calc(8*var(--u));display:grid;place-items:center;opacity:0}
+.plus svg{width:calc(13*var(--u));height:calc(13*var(--u));stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+.rang:hover .plus,.retour:hover .plus,.tuile:hover .plus,.plus:focus-visible{opacity:1}
+.plus:hover{background:rgb(var(--v)/calc(.75*var(--k)))}
+.enfants{margin-left:var(--cran,calc(17*var(--u)));border-left:1.5px solid var(--trait)}
+
+.note{flex:none;min-width:calc(30*var(--u));margin:calc(-7*var(--u)) calc(-5*var(--u)) calc(-7*var(--u)) 0;padding:calc(7*var(--u)) calc(5*var(--u));text-align:center;font-size:calc(19*var(--u));font-weight:660;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.enfants .note{font-size:calc(16*var(--u))}
+.note.haute b{color:var(--accent);background:color-mix(in srgb,var(--accent) 17%,var(--solide));border-radius:.5em}
+.fait .note b{background:none}
+.fait .note{color:var(--doux);font-weight:500;font-size:calc(15*var(--u))}
+.note b{display:inline-block;min-width:1.45em;padding:.02em .2em;margin:0 -.1em;font-weight:inherit}
+.note.reglable{position:relative;border-radius:calc(9*var(--u));cursor:ns-resize;touch-action:none}
+/* Au survol, la valeur au-dessus et celle en dessous suggèrent le geste */
+.note.reglable::before,.note.reglable::after{position:absolute;left:0;right:0;font-size:max(10px,calc(10*var(--u)));line-height:calc(10*var(--u));font-weight:600;letter-spacing:0;color:var(--doux);opacity:0;transition:opacity .12s,transform .12s}
+.note.reglable::before{content:attr(data-plus);top:1px;transform:translateY(calc(5*var(--u)))}
+.note.reglable::after{content:attr(data-moins);bottom:1px;transform:translateY(calc(-5*var(--u)))}
+.note.reglable:hover,.note.reglable:focus-visible{background-color:rgb(var(--v)/calc(.75*var(--k)))}
+.note.reglable:hover::before,.note.reglable:hover::after,.note.reglable:focus-visible::before,.note.reglable:focus-visible::after{opacity:1;transform:none}
+#echelle{position:fixed;inset:0;z-index:30;cursor:ns-resize}
+#echelle .tube{position:absolute;width:calc(56*var(--u));border-radius:calc(28*var(--u));overflow:hidden;background:var(--solide);box-shadow:0 calc(14*var(--u)) calc(36*var(--u)) rgba(8,30,48,.36);animation:eclore .16s ease-out}
+#echelle .niveau{position:absolute;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--accent) 22%,var(--solide))}
+#echelle span{position:absolute;left:0;right:0;height:calc(30*var(--u));margin-top:calc(-15*var(--u));line-height:calc(30*var(--u));text-align:center;font-size:calc(30*var(--u));font-weight:680;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#echelle .ici{color:var(--accent)}
+@keyframes eclore{from{opacity:0;transform:scaleY(.4)}}
+
+/* Bas du widget : interrupteur, annulation, corbeille pendant un déplacement */
+#bas{flex:none;position:relative;border-top:1px solid var(--trait)}
+#pied{display:flex;align-items:center;gap:calc(4*var(--u));height:calc(46*var(--u));padding:0 calc(10*var(--u)) 0 calc(18*var(--u));font-size:calc(13*var(--u));color:var(--doux);font-weight:500}
+#pied label{display:flex;align-items:center;gap:calc(9*var(--u));margin-right:auto;cursor:pointer;white-space:nowrap}
+#pied button{height:calc(30*var(--u));padding:0 calc(9*var(--u));border-radius:calc(9*var(--u));font-weight:600;white-space:nowrap}
+#pied button:hover,#reglage[aria-expanded=true]{background:rgb(var(--v)/calc(.6*var(--k)));color:var(--encre)}
+#pied #reglage{width:calc(32*var(--u));padding:0;display:grid;place-items:center}
+#reglage svg{width:calc(17*var(--u));height:calc(17*var(--u));fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.bascule{appearance:none;-webkit-appearance:none;flex:none;width:calc(38*var(--u));height:calc(24*var(--u));margin:0;border-radius:calc(12*var(--u));background:var(--gris);position:relative;cursor:pointer;transition:background .2s}
+.bascule::after{content:"";position:absolute;left:2px;top:2.5px;width:calc(19*var(--u));height:calc(19*var(--u));border-radius:50%;background:#fff;box-shadow:0 1px calc(3*var(--u)) rgba(8,30,48,.4);transition:transform .2s}
+.bascule:checked{background:var(--accent)}
+.bascule:checked::after{transform:translateX(calc(15*var(--u)))}
+.replie.sans-libelle #libelle{display:none}
+
+/* Échéance */
+.infos{display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(8*var(--u));font-size:.86em;color:var(--doux)}
+.infos .detail{font-size:1em}
+.date{flex:none;font-size:.86em;font-weight:550;color:var(--doux);border-radius:calc(7*var(--u));padding:calc(4*var(--u)) calc(5*var(--u));margin:calc(-4*var(--u)) calc(-5*var(--u));cursor:pointer;white-space:nowrap}
+.infos .date,.bout .date{font-size:1em}
+button.date:hover{background:rgb(var(--v)/calc(.75*var(--k)));color:var(--encre)}
+.date.proche{color:var(--accent);font-weight:680}
+.date.retard,.retards{color:var(--braise);font-weight:680}
+.plus.cal svg{width:calc(15*var(--u));height:calc(15*var(--u));fill:none;stroke-width:1.5;stroke-linejoin:round}
+#ajout .date{margin:0 calc(4*var(--u)) 0 0;font-size:calc(13*var(--u))}
+#ajout .plus{margin:0 2px 0 0}
+#ajout:focus-within .plus,#ajout.plein .plus{opacity:1}
+.sans-dates :is(.date,.cal,.retards){display:none}
+#voile{position:fixed;inset:0;z-index:40}
+#calendrier{position:absolute;width:calc(264*var(--u));padding:calc(10*var(--u));border-radius:calc(18*var(--u));background:var(--solide);box-shadow:0 calc(16*var(--u)) calc(40*var(--u)) rgba(8,30,48,.38);font-size:calc(13*var(--u));animation:monte .16s ease-out}
+#calendrier .rapides{display:flex;gap:calc(6*var(--u));margin-bottom:calc(8*var(--u))}
+#calendrier .rapides button{flex:1;height:calc(30*var(--u));border-radius:calc(9*var(--u));background:var(--accent-doux);color:var(--accent);font-weight:620}
+#calendrier .rapides button:hover{background:var(--accent);color:var(--sur-accent)}
+.mois{display:flex;align-items:center;justify-content:space-between;font-weight:650;height:calc(30*var(--u))}
+.mois button{width:calc(30*var(--u));height:calc(30*var(--u));display:grid;place-items:center;border-radius:calc(9*var(--u))}
+.mois button:first-child .chev{transform:rotate(180deg)}
+.mois button:hover,.jours button:hover{background:var(--accent-doux)}
+.jours{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-variant-numeric:tabular-nums}
+.jours span{color:var(--doux);font-size:max(10px,calc(11*var(--u)));line-height:calc(22*var(--u))}
+.jours button{height:calc(32*var(--u));border-radius:calc(10*var(--u))}
+.jours .hors{color:var(--doux);opacity:.6}
+.jours .auj{color:var(--accent);font-weight:750;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.jours .choisi{background:var(--accent)!important;color:var(--sur-accent);font-weight:700}
+#calendrier .retirer{display:block;width:100%;height:calc(30*var(--u));margin-top:calc(6*var(--u));border-radius:calc(9*var(--u));color:var(--braise);font-weight:620}
+#calendrier .retirer:hover{background:var(--braise-doux)}
+
+/* Réglages : à côté du widget, pour voir l'effet en direct */
+#reglages{position:fixed;z-index:10;top:28px;width:330px;max-height:calc(100vh - 56px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:color-mix(in srgb,var(--solide) 88%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 18px 44px rgba(8,30,48,.3);font-size:13px;animation:glisse .2s ease-out}
+@keyframes glisse{from{opacity:0;transform:translateX(14px)}}
+#reglages header{flex:none;display:flex;align-items:center;justify-content:space-between;height:54px;padding:0 12px 0 20px;font-size:16px;font-weight:680}
+#reglages header button{width:30px;height:30px;display:grid;place-items:center;border-radius:9px}
+#reglages header button:hover{background:var(--accent-doux)}
+#reglages header svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#blocs{overflow-y:auto;padding:0 12px 14px}
+fieldset{border:0;padding:4px 10px;margin:0 0 12px;min-width:0;border-radius:15px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+legend{float:left;width:100%;padding:8px 0 4px;font-weight:680;color:var(--accent)}
+.option{clear:both;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
+.option select{width:158px;flex:none}
+.option.inactif{opacity:.45}
+fieldset .aide{clear:both;padding:0 0 8px;font-size:12px}
+#defaut{display:block;width:100%;height:34px;border-radius:11px;color:var(--accent);font-weight:620}
+#defaut:hover{background:var(--accent-doux)}
+
+#avis,#jeter{position:absolute;inset:5px 10px 7px;border-radius:17px;display:flex;align-items:center;font-size:13px;font-weight:600;animation:monte .2s ease-out}
+@keyframes monte{from{opacity:0;transform:translateY(8px)}}
+#avis{inset:auto calc(10*var(--u)) calc(100% + 8px);height:calc(36*var(--u));z-index:2;box-shadow:0 6px 18px rgba(8,30,48,.28);justify-content:space-between;gap:12px;padding:0 6px 0 14px;background:var(--avis);color:var(--sur-avis)}
+#avis span{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#avis button{flex:none;padding:4px 10px;border-radius:11px;color:var(--lien-avis);font-weight:650}
+#avis button:hover{background:rgb(var(--v)/calc(.14*var(--k)))}
+#jeter{justify-content:center;border:1.5px dashed var(--braise);background:var(--braise-doux);color:var(--braise)}
+#jeter.cible{background:var(--braise);color:var(--sur-braise)}
+#sortir{position:absolute;z-index:2;left:12px;right:12px;top:0;height:42px;display:grid;place-items:center;border-radius:14px;border:1.5px dashed var(--accent);background:var(--accent-doux);color:var(--accent);font-size:13px;font-weight:600}
+#sortir.cible{background:var(--accent);color:var(--sur-accent)}
+.source{opacity:.38}
+.rang.cible,.tuile.cible,.retour.cible{background:rgb(var(--v)/calc(.85*var(--k)))!important;box-shadow:inset 0 0 0 2px var(--accent)}
+#enMain{position:fixed;z-index:20;left:0;top:0;max-width:260px;padding:8px 14px;border-radius:12px;background:var(--solide);color:var(--encre);box-shadow:0 10px 26px rgba(8,30,48,.35);font-weight:600;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.interdit,.interdit *{cursor:not-allowed!important}
+.deplace,.deplace *{cursor:grabbing!important}
+.deplace .plus,.deplace .note::before,.deplace .note::after{opacity:0!important}
+.deplace .rang:hover{background:none}.deplace .note.reglable{background-color:transparent}
+
+.aide{padding:8px 10px;font-size:13px;color:var(--doux)}
+h2{font-size:13px;font-weight:600;color:var(--doux);padding:12px 10px 4px}
+.tuiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 4px 6px}
+.tuile{min-height:92px;padding:11px 13px;border-radius:16px;text-align:left;background:rgb(var(--v)/calc(.46*var(--k)));box-shadow:inset 0 0 0 1px rgb(var(--v)/calc(.6*var(--k)));display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer}
+.tuile:hover{background:rgb(var(--v)/calc(.7*var(--k)))}
+.tuiles .nom{font-weight:680;cursor:inherit;text-align:left}
+.tuile.fait{opacity:.75}
+.bout{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bout .detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.retour{display:flex;align-items:center;gap:8px;padding:4px 12px 8px 4px;border-radius:12px}
+.retour .pli{width:30px;height:32px;margin:0}
+.retour .chev{transform:rotate(180deg)}
+.retour .nom{font-size:1.14em;font-weight:680}
+.filtre{padding:0 4px 8px}
+select{cursor:pointer;width:100%;height:30px;padding:0 8px;border:1px solid var(--trait);border-radius:8px;background:rgb(var(--v)/calc(.75*var(--k)));font:inherit;font-size:13px;color:var(--encre)}
+.mosaique{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:0 4px;grid-auto-flow:dense}
+.mosaique .tuile{grid-column:span 2;min-height:74px;padding:9px 11px;gap:6px;border-radius:14px;background:rgb(var(--v)/calc(.34*var(--k)));cursor:grab}
+.mosaique .tuile .nom{font-size:.9em;line-height:1.3}
+.mosaique .tuile.moyenne{grid-column:span 3;min-height:80px;background:rgb(var(--v)/calc(.5*var(--k)))}
+.mosaique .moyenne .nom{font-size:1em;font-weight:600}
+.mosaique .tuile.grande{grid-column:span 6;min-height:78px;padding:10px 14px;gap:2px;background:rgb(var(--v)/calc(.74*var(--k)))}
+.mosaique .grande .nom{font-size:1.28em;font-weight:680;letter-spacing:-.015em}
+.mosaique .grande .note{font-size:26px}
+.mosaique .tuile:hover{background:rgb(var(--v)/calc(.85*var(--k)))}
+.haut-tuile{display:flex;gap:8px;align-items:flex-start}
+.haut-tuile>div{flex:1;min-width:0}
+.mosaique .coche{width:17px;height:17px;margin-top:1px}
+
+/* Réglages d'accessibilité du Mac */
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root{--opacite:1!important;--fin:.84!important}#reglages{background:var(--solide)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.part .nom{text-decoration:line-through}}
+</style>
+</head>
+<body>
+<svg class="fond" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="ciel" x2="0" y2="1"><stop stop-color="#3f9cc4"/><stop offset=".6" stop-color="#a9d6dd"/><stop offset="1" stop-color="#f4dfc0"/></linearGradient>
+    <linearGradient id="mer" x2="0" y2="1"><stop stop-color="#2f9aa8"/><stop offset="1" stop-color="#0a3f5c"/></linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="url(#ciel)"/>
+  <path d="M620 560 760 400l70 30 90-150 80 40 70-120 110 70 80-90 180 130v260z" fill="#e9d3b4"/>
+  <path d="m920 280 80 40 70-120 110 70-60 110-70-20-60 110-90-20z" fill="#d3b48e"/>
+  <path d="m1260 180 180 130v200l-110-60-40-130z" fill="#c9a67f"/>
+  <path d="M1010 560c60-70 130-60 190-110s150-40 240-70v180z" fill="#4d7a5a"/>
+  <path d="M0 560 110 450l90 30 100-90 120 110 90 60z" fill="#dcc3a1"/>
+  <path d="M0 560c90-60 200-50 300-20l70 20z" fill="#5b8562"/>
+  <rect y="558" width="1440" height="342" fill="url(#mer)"/>
+  <path d="M0 620h420M560 650h500M180 700h380M760 740h560M60 790h300M520 830h460" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+  <path d="m690 610 0-92 52 84zM676 618h84l-14 18h-56z" fill="#fff"/>
+</svg>
+
+<section id="widget" aria-label="Todo">
+  <button id="tete" aria-expanded="true" aria-controls="corps">
+    <span id="compte"></span><span id="libelle">à faire</span>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
+  </button>
+  <div id="corps">
+    <div id="sortir" data-depot="0" hidden>Déposer ici pour sortir au premier niveau</div>
+    <form id="ajout"><input id="nouvelle" aria-label="Nouvelle tâche" autocomplete="off"></form>
+    <div id="defile"><div id="contenu"></div></div>
+    <div id="bas">
+      <div id="pied">
+        <label><input id="voirFaites" class="bascule" type="checkbox" role="switch" aria-label="Afficher les terminées"><span>Terminées <span id="nbFaites"></span></span></label>
+        <button id="tout" type="button"></button>
+        <button id="reglage" type="button" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h7M13 5h3M2 13h3M9 13h7"/><circle cx="11" cy="5" r="2"/><circle cx="7" cy="13" r="2"/></svg></button>
+      </div>
+      <div id="avis" role="status" hidden><span></span><button type="button">Annuler</button></div>
+      <div id="jeter" data-depot="corbeille" hidden>Déposer ici pour supprimer</div>
+    </div>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id), W = $('widget');
+let seq = 0;
+const T = (texte, importance, parent = null, faite = false, echeance = null) => ({ id: ++seq, texte, importance, parent, faite, echeance });
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateDe = x => { const [a, m, j] = x.split('-').map(Number); return new Date(a, m - 1, j); };
+const dans = (n, d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const J = n => iso(dans(n));
+// Données d'exemple
+let taches = [
+  T('Digilekker', 5), T('Scooter', 5), T('Maison', 5),
+  T('Envoyer la facture de décembre', 9, 1, false, J(-1)), T('Relancer le devis en attente', 7, 1, false, J(3)), T('Refaire le site', 5, 1, false, J(40)), T('Renouveler le nom de domaine', 10, 1, true),
+  T("Page d'accueil", 5, 6), T('Mettre à jour les mentions légales', 3, 6),
+  T('Écrire le titre', 6, 8), T('Choisir les photos', 4, 8), T('Choisir les couleurs', 5, 8, true),
+  T('Commander la pièce', 6, 2, false, J(1)), T('Comparer deux garages', 4, 2),
+  T('Appeler le plombier', 8, 3, false, J(0)), T('Trier les photos', 2, 3),
+  T('Préparer la réunion de lundi', 7), T('Prendre rendez-vous chez le dentiste', 5, null, false, J(16)), T('Payer le stationnement', 6, null, true)
+];
+
+/* ---------- Réglages ---------- */
+// Un réglage = une entrée ici : la fenêtre de réglages se construit toute seule
+const REGLAGES = [
+  ['Liste', [
+    ['vue', 'Disposition', { arbre: 'Arborescence', dossiers: 'Dossiers', mosaique: 'Mosaïque' }, 'arbre'],
+    ['tri', 'Trier par', { importance: 'Importance', echeance: 'Échéance', nom: 'Nom', creation: 'Ordre de création' }, 'importance'],
+    ['densite', 'Espacement', { 3: 'Serré', 7: 'Normal', 11: 'Aéré' }, '7']]],
+  ['Importance', [
+    ['seuil', 'Mise en avant dès', { 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'Jamais' }, '8'],
+    ['defaut', 'Nouvelle tâche', Object.fromEntries([...Array(11).keys()].map(n => [n, String(n)])), '5']]],
+  ['Échéances', [
+    ['dates', 'Afficher les échéances', null, true],
+    ['format', 'Format', { relatif: 'Demain, Mardi...', date: '21 déc.' }, 'relatif', 'dates'],
+    ['proche', 'Mettre en avant', { 0: 'Le jour même', 1: 'La veille', 3: '3 jours avant', 7: '1 semaine avant' }, '1', 'dates']]],
+  ['Widget replié', [
+    ['compte', 'Compter', { toutes: 'Toutes les tâches', jour: "Aujourd'hui, retards", hautes: 'Les importantes' }, 'toutes'],
+    ['libelle', 'Afficher le libellé', null, true]]],
+  ['Apparence', [
+    ['taille', "Taille d'affichage", { '.88': 'Compact', '1.0': 'Standard', '1.14': 'Confort', '1.3': 'Grand' }, '1.0'],
+    ['theme', 'Thème', { auto: 'Comme le Mac', clair: 'Clair', sombre: 'Sombre' }, 'auto'],
+    ['couleur', 'Couleur', { '#0b5c78': 'Lagon', '#1f36c7': 'Cobalt', '#6b30b5': 'Violet', '#3f6212': 'Olive', '#9d174d': 'Framboise' }, '#0b5c78'],
+    ['opacite', 'Verre', { '.82': 'Transparent', '.88': 'Normal', '1.0': 'Opaque' }, '.88'],
+    ['largeur', 'Largeur', { 320: 'Étroite', 360: 'Normale', 440: 'Large' }, '360']]],
+  ['Sur le Mac', [
+    ['niveau', 'Position', { bureau: 'Sous les fenêtres', dessus: 'Au-dessus des fenêtres' }, 'bureau'],
+    ['demarrage', "Lancer à l'ouverture", null, false]], 'Sans effet dans la maquette.']
+];
+const parDefaut = () => Object.fromEntries(REGLAGES.flatMap(b => b[1]).map(([cle, , , v]) => [cle, v]));
+let conf = parDefaut(), U = 1; // U : échelle de la taille d'affichage
+
+let vue = 'arbre', dossier = null, filtre = null, voirFaites = false, majs = [], brouillon = {};
+const deplies = new Set([1, 6, 8]);
+const partants = new Set(); // tâches qu'on vient de cocher, encore visibles un instant
+
+/* ---------- Modèle ---------- */
+const trouver = id => taches.find(t => t.id === id);
+const enfants = t => taches.filter(x => x.parent === t.id);
+const ouverts = t => enfants(t).filter(x => !x.faite && !x.nouvelle);
+const montree = t => voirFaites || !t.faite || partants.has(t.id);
+const visibles = t => enfants(t).filter(montree);
+const descendants = t => enfants(t).flatMap(x => [x, ...descendants(x)]);
+const ancetres = t => { const a = []; for (let x = trouver(t.parent); x; x = trouver(x.parent)) a.unshift(x); return a; };
+// Une tâche qui contient des sous-tâches prend l'importance de la plus haute encore à faire
+const note = t => { const o = ouverts(t); return o.length ? Math.max(...o.map(note)) : t.importance; };
+const enBas = t => t.faite && !partants.has(t.id);
+const jours = x => Math.round((dateDe(x) - dans(0)) / 864e5);
+const enRetard = t => !!t.echeance && !t.faite && jours(t.echeance) < 0;
+// Pour le tri, un groupe compte comme sa tâche la plus proche
+const limite = t => [t, ...descendants(t)].filter(x => x.echeance && (!x.faite || x === t)).map(x => x.echeance).sort()[0] ?? '9999';
+const ORDRES = {
+  importance: (a, b) => note(b) - note(a), nom: (a, b) => a.texte.localeCompare(b.texte, 'fr'), creation: (a, b) => a.id - b.id,
+  echeance: (a, b) => limite(a).localeCompare(limite(b)) || note(b) - note(a)
+};
+const tri = l => [...l].sort((a, b) => enBas(a) - enBas(b) || !!a.nouvelle - !!b.nouvelle || ORDRES[conf.tri](a, b));
+const COMPTES = {
+  toutes: ['à faire', () => true], jour: ["pour aujourd'hui", t => t.echeance && jours(t.echeance) <= 0], hautes: ['importantes', t => note(t) >= conf.seuil]
+};
+const racines = () => tri(taches.filter(t => !t.parent && montree(t)));
+const feuille = t => !t.faite && !t.nouvelle && !ouverts(t).length;
+const resume = t => { const n = descendants(t).filter(feuille).length; return t.faite ? 'Terminé' : n ? n + ' à faire' : 'Sous-tâches terminées'; };
+const deplierVers = t => ancetres(t).forEach(a => deplies.add(a.id));
+
+/* ---------- Annulation ---------- */
+const historique = [];
+const memoriser = () => { $('avis').hidden = true; historique.push(JSON.stringify(taches.filter(t => !t.nouvelle))); if (historique.length > 50) historique.shift(); };
+let minuteurAvis;
+// Amène une tâche sous les yeux et la fait ressortir un instant
+function montrer(t) {
+  const e = document.querySelector(`#contenu [data-cle="${t.id}"]`); if (!e) return;
+  e.scrollIntoView({ block: 'nearest' }); const c = getComputedStyle(document.documentElement).getPropertyValue('--acc');
+  e.animate([{ boxShadow: `inset 0 0 0 2px ${c}` }, { boxShadow: `inset 0 0 0 2px transparent` }], { duration: 900, easing: 'ease-in' });
+}
+function avertir(texte) { $('avis').firstElementChild.textContent = texte; $('avis').hidden = false; clearTimeout(minuteurAvis); minuteurAvis = setTimeout(() => $('avis').hidden = true, 6000); }
+function annuler() {
+  fermerCalendrier?.();
+  if (!historique.length) return;
+  const avant = new Map(taches.map(t => [t.id, JSON.stringify(t)]));
+  taches = JSON.parse(historique.pop()); partants.clear(); $('avis').hidden = true;
+  const change = taches.find(t => avant.get(t.id) !== JSON.stringify(t)); if (change) deplierVers(change);
+  afficherAnime(); if (change) montrer(change);
+}
+function supprimer(t) {
+  memoriser(); const partis = new Set([t, ...descendants(t)]), d = trouver(dossier);
+  if (d && partis.has(d)) dossier = t.parent;
+  taches = taches.filter(x => !partis.has(x)); afficherAnime();
+  avertir(partis.size > 1 ? `Supprimée avec ses sous-tâches` : 'Tâche supprimée');
+}
+function cocher(t, oui) {
+  memoriser();
+  const branche = oui ? [t, ...descendants(t).filter(x => !x.faite)] : [t, ...ancetres(t)];
+  branche.forEach(x => { x.faite = oui; oui ? partants.add(x.id) : partants.delete(x.id); });
+  afficher();
+  if (!oui) return;
+  avertir('Tâche terminée');
+  setTimeout(() => { branche.forEach(x => partants.delete(x.id)); quandLibre(afficherAnime); }, 750);
+}
+
+/* ---------- Éléments ---------- */
+function el(nom, classe, props = {}, ...contenu) { const e = Object.assign(document.createElement(nom), props); if (classe) e.className = classe; e.append(...contenu); return e; }
+const suivre = f => { f(); majs.push(f); };
+const toutMaj = () => majs.forEach(f => f());
+const icone = (classe, vb, d) => { const x = el('span'); x.innerHTML = `<svg class="${classe}" viewBox="0 0 ${vb} ${vb}" aria-hidden="true"><path d="${d}"/></svg>`; return x.firstChild; };
+const chevron = () => icone('chev', 12, 'm4 2 4 4-4 4');
+const vide = () => el('p', 'aide', { textContent: "Rien à faire pour l'instant." });
+
+function caseEl(t) {
+  const c = el('input', 'coche', { type: 'checkbox', checked: t.faite, onchange: () => cocher(t, c.checked) });
+  c.onclick = e => e.stopPropagation(); c.setAttribute('aria-label', 'Terminer : ' + t.texte); return c;
+}
+function plusEl(t) {
+  const b = el('button', 'plus', { type: 'button', title: 'Ajouter une sous-tâche', onclick: e => { e.stopPropagation(); creer(t.id); } }, icone('', 12, 'M6 1v10M1 6h10'));
+  b.setAttribute('aria-label', 'Ajouter une sous-tâche à ' + t.texte); return b;
+}
+function nomEl(t) {
+  const n = el('span', 'nom', { textContent: t.texte, tabIndex: 0 }); n.dataset.nom = t.id; n.dataset.f = 't' + t.id;
+  n.onclick = e => { e.stopPropagation(); if (edition?.span !== n) editer(t, n, e); };
+  n.onkeydown = e => { if (edition?.span !== n && (e.key === 'Enter' || e.key === 'F2')) { e.preventDefault(); e.stopPropagation(); editer(t, n); } };
+  return n;
+}
+
+/* ---------- Échéance ---------- */
+function libelleDate(x) {
+  const n = jours(x), d = dateDe(x), long = n > 300 || n < -60;
+  const court = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(long ? { year: 'numeric' } : {}) });
+  if (conf.format === 'date') return court;
+  if (n === 0) return "Aujourd'hui"; if (n === 1) return 'Demain'; if (n === -1) return 'Hier';
+  if (n < 0 && !long) return `Retard de ${-n} jours`;
+  if (n > 1 && n < 7) { const j = d.toLocaleDateString('fr-FR', { weekday: 'long' }); return j[0].toUpperCase() + j.slice(1); }
+  return court;
+}
+const ICONE_CAL = 'M2.5 4.5h11v9h-11zM2.5 7.5h11M5.5 2.5v3M10.5 2.5v3';
+const apresDate = t => () => { if (t.id) afficherAnime(); else { poserBrouillon(); $('nouvelle').focus(); } };
+// La date posée sur une tâche : un clic la change
+function dateEl(t) {
+  const b = el(t.faite ? 'span' : 'button', 'date' + (enRetard(t) ? ' retard' : !t.faite && jours(t.echeance) <= conf.proche ? ' proche' : ''), { textContent: libelleDate(t.echeance) });
+  b.title = dateDe(t.echeance).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (!t.faite) { b.type = 'button'; b.dataset.f = 'd' + t.id; b.onclick = e => { e.stopPropagation(); ouvrirCalendrier(t, b, apresDate(t)); }; }
+  return b;
+}
+// Sans date : une icône au survol, à côté du +
+function calEl(t) {
+  const b = el('button', 'plus cal', { type: 'button', title: 'Ajouter une échéance', onclick: e => { e.stopPropagation(); ouvrirCalendrier(t, b, apresDate(t)); } }, icone('', 16, ICONE_CAL));
+  b.setAttribute('aria-label', 'Ajouter une échéance' + (t.texte ? ' à ' + t.texte : '')); return b;
+}
+const outils = t => t.faite || t.nouvelle ? [] : [...(t.echeance ? [] : [calEl(t)]), plusEl(t)];
+function infosEl(t, groupe) {
+  const n = groupe && !t.faite ? descendants(t).filter(enRetard).length : 0;
+  const l = [...(groupe && !t.faite ? [el('span', 'detail', { textContent: resume(t) })] : []), ...(n ? [el('span', 'retards', { textContent: n + ' en retard' })] : []), ...(t.echeance ? [dateEl(t)] : [])];
+  return l.length ? [el('div', 'infos', {}, ...l)] : [];
+}
+let fermerCalendrier = null;
+function ouvrirCalendrier(t, ancre, fini) {
+  edition?.finir(true); fermerCalendrier?.();
+  const R = ancre.getBoundingClientRect(), boite = el('div', '', { id: 'calendrier' }), voile = el('div', '', { id: 'voile' }, boite);
+  boite.setAttribute('role', 'dialog'); boite.setAttribute('aria-label', 'Échéance');
+  let jour = t.echeance ? dateDe(t.echeance) : dans(0);
+  const fermer = fermerCalendrier = () => { voile.remove(); fermerCalendrier = null; };
+  const choisir = d => { const x = d && iso(d); if (x !== t.echeance) { if (t.id) memoriser(); t.echeance = x; } fermer(); fini(); };
+  const peindre = focus => {
+    const m = jour.getMonth(), a = jour.getFullYear(), debut = new Date(a, m, 1), prem = dans(-((debut.getDay() + 6) % 7), debut), auj = J(0);
+    const aller = (n, nom) => { const b = el('button', '', { type: 'button', onclick: () => { jour = new Date(a, m + n, 1); peindre(); } }, chevron()); b.setAttribute('aria-label', nom); return b; };
+    const rapide = (texte, d) => el('button', '', { type: 'button', textContent: texte, onclick: () => choisir(d) });
+    const titre = debut.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    const cases = [...Array(42).keys()].map(n => dans(n, prem)).filter((d, n) => n < 35 || dans(35, prem).getMonth() === m).map(d => {
+      const x = iso(d), b = el('button', [d.getMonth() !== m && 'hors', x === auj && 'auj', x === t.echeance && 'choisi'].filter(Boolean).join(' '), { type: 'button', textContent: d.getDate(), tabIndex: x === iso(jour) ? 0 : -1, onclick: () => choisir(d) });
+      b.dataset.jour = x; b.setAttribute('aria-label', d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })); return b;
+    });
+    boite.replaceChildren(
+      el('div', 'rapides', {}, rapide("Aujourd'hui", dans(0)), rapide('Demain', dans(1)), rapide('Lundi', dans(((8 - new Date().getDay()) % 7) || 7))),
+      el('div', 'mois', {}, aller(-1, 'Mois précédent'), titre[0].toUpperCase() + titre.slice(1), aller(1, 'Mois suivant')),
+      el('div', 'jours', {}, ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => el('span', '', { textContent: x })), ...cases),
+      ...(t.echeance ? [el('button', 'retirer', { type: 'button', textContent: "Retirer l'échéance", onclick: () => choisir(null) })] : []));
+    if (focus) boite.querySelector(`[data-jour="${iso(jour)}"]`)?.focus();
+  };
+  boite.onkeydown = e => {
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (n && document.activeElement?.dataset.jour) { e.preventDefault(); jour = dans(n, dateDe(document.activeElement.dataset.jour)); peindre(true); }
+  };
+  voile.onclick = e => { e.stopPropagation(); if (e.target === voile) fermer(); };
+  document.body.append(voile); peindre(true);
+  const h = 340 * U; // place pour un mois de 6 semaines : le calendrier ne bouge pas d'un mois à l'autre
+  boite.style.left = Math.max(8, Math.min(R.right - 250 * U, innerWidth - 272 * U)) + 'px';
+  boite.style.top = (R.bottom + h + 14 < innerHeight ? R.bottom + 6 : Math.max(8, R.top - h > 8 ? R.top - boite.offsetHeight - 6 : innerHeight - h - 8)) + 'px';
+}
+
+/* ---------- Titre : modification sur place ---------- */
+let edition = null;
+const quandLibre = f => { if (edition || enMain || annulerEchelle || fermerCalendrier) setTimeout(() => quandLibre(f), 200); else f(); };
+function editer(t, span, point) {
+  edition?.finir(true);
+  const avant = t.texte, g = edition = { span, t };
+  span.setAttribute('contenteditable', 'plaintext-only');
+  if (span.contentEditable !== 'plaintext-only') span.setAttribute('contenteditable', 'true');
+  // Curseur à l'endroit exact du clic, sinon à la fin
+  const pos = point && (document.caretPositionFromPoint?.(point.clientX, point.clientY) || document.caretRangeFromPoint?.(point.clientX, point.clientY));
+  const noeud = pos && (pos.offsetNode || pos.startContainer), sel = getSelection(), plage = document.createRange();
+  span.focus();
+  if (noeud && span.contains(noeud)) plage.setStart(noeud, pos.offset ?? pos.startOffset); else { plage.selectNodeContents(span); plage.collapse(false); }
+  plage.collapse(true); sel.removeAllRanges(); sel.addRange(plage);
+  if (!noeud) { sel.selectAllChildren(span); sel.collapseToEnd(); }
+
+  const lire = () => span.textContent.replace(/\s+/g, ' ').trim();
+  g.finir = garder => {
+    if (edition !== g) return null;
+    edition = null; const texte = lire();
+    span.removeAttribute('contenteditable'); span.onblur = span.oninput = null;
+    if (t.nouvelle) {
+      if (!garder || !texte) { taches = taches.filter(x => x !== t); return 'vide'; }
+      memoriser(); t.texte = texte; delete t.nouvelle; return 'creee';
+    }
+    if (garder && texte && texte !== avant) { memoriser(); t.texte = texte; return 'change'; }
+    span.textContent = avant; return 'rien';
+  };
+  span.oninput = mesurer;
+  // Cliquer ailleurs enregistre, sans perdre ce clic
+  span.onblur = () => { const r = g.finir(true); if (r && r !== 'rien') setTimeout(() => quandLibre(afficherAnime), 260); };
+  span.addEventListener('keydown', e => {
+    if (edition !== g || e.isComposing) return;
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); const r = g.finir(true); afficherAnime(); if (r === 'creee') creer(t.parent); }
+    else if (e.key === 'Escape') { e.preventDefault(); g.finir(false); afficherAnime(); }
+    else if (e.key === 'Backspace' && !span.textContent) { e.preventDefault(); const neuve = t.nouvelle; g.finir(false); neuve ? afficherAnime() : supprimer(t); }
+    else if (e.key === 'Tab' && vue === 'arbre') { e.preventDefault(); indenter(g, e.shiftKey ? -1 : 1); }
+  });
+}
+// Tab range la tâche dans celle du dessus, Maj+Tab la remonte d'un niveau
+function indenter(g, sens) {
+  const t = g.t, freres = tri(taches.filter(x => x.parent === t.parent && (x === t || (!x.faite && !x.nouvelle))));
+  const cible = sens > 0 ? freres[freres.indexOf(t) - 1]?.id : trouver(t.parent)?.parent;
+  if (cible === undefined) return;
+  if (!t.nouvelle) memoriser();
+  edition = null; g.span.onblur = null;
+  const texte = g.span.textContent; if (t.nouvelle || texte.trim()) t.texte = texte;
+  t.parent = cible; deplierVers(t); afficherAnime(); reprendre(t);
+}
+function reprendre(t) { const n = document.querySelector(`[data-nom="${t.id}"]`); if (n) { n.scrollIntoView({ block: 'nearest' }); editer(t, n); } }
+// Le + crée une ligne vide directement à sa place ; Entrée enchaîne sur la suivante
+function creer(parent) {
+  edition?.finir(true);
+  const t = T('', +conf.defaut, parent); t.nouvelle = true; taches.push(t);
+  if (vue === 'dossiers') dossier = parent; else deplierVers(t);
+  afficherAnime(); reprendre(t);
+}
+
+/* ---------- Importance : le chiffre se règle à la verticale ---------- */
+function noteEl(t) {
+  const reglable = !t.faite && !(t.id && ouverts(t).length), chiffre = el('b'), v = el('span', '', {}, chiffre);
+  const peindre = () => {
+    chiffre.textContent = note0(t); v.className = 'note' + (reglable ? ' reglable' : '') + (note0(t) >= conf.seuil && !t.faite ? ' haute' : '');
+    if (reglable) { v.dataset.plus = t.importance < 10 ? t.importance + 1 : ''; v.dataset.moins = t.importance > 0 ? t.importance - 1 : ''; v.setAttribute('aria-valuenow', t.importance); }
+  };
+  t.id ? suivre(peindre) : peindre();
+  if (!reglable) { if (!t.faite) v.title = 'Reprise de la sous-tâche la plus importante'; return v; }
+  v.tabIndex = 0; v.dataset.f = 'n' + t.id; v.setAttribute('role', 'spinbutton'); v.setAttribute('aria-label', 'Importance');
+  v.setAttribute('aria-valuemin', 0); v.setAttribute('aria-valuemax', 10);
+  let avant = t.importance;
+  const direct = () => t.id ? toutMaj() : peindre();
+  const valider = () => {
+    const n = t.importance; if (!t.id) { peindre(); $('nouvelle').focus(); return; }
+    if (n !== avant) { t.importance = avant; memoriser(); t.importance = avant = n; }
+    if (!edition) afficherAnime();
+  };
+  v.onclick = e => e.stopPropagation();
+  v.onkeydown = e => {
+    const n = { ArrowUp: t.importance + 1, ArrowDown: t.importance - 1 }[e.key] ?? (/^\d$/.test(e.key) ? +e.key : null);
+    if (n === null) return;
+    e.preventDefault(); t.importance = Math.max(0, Math.min(10, n)); t.id ? valider() : peindre();
+  };
+  v.onpointerdown = e => { if (!e.button) { e.stopPropagation(); e.preventDefault(); ouvrirEchelle(e, t, v, direct, valider); } };
+  return v;
+}
+const note0 = t => t.id ? note(t) : t.importance;
+
+let annulerEchelle = null;
+function ouvrirEchelle(e, t, ancre, direct, valider) {
+  const R = ancre.getBoundingClientRect(), cy = R.top + R.height / 2, v0 = t.importance, y0 = e.clientY, marge = 26 * U;
+  // Échelle fixe, valeur actuelle sous la souris ; resserrée d'un côté si l'écran manque de place
+  const pasH = v0 < 10 ? Math.min(25 * U, (cy - marge) / (10 - v0)) : 25 * U, pasB = v0 > 0 ? Math.min(25 * U, (innerHeight - marge - cy) / v0) : 25 * U;
+  const yDe = n => n >= v0 ? cy - (n - v0) * pasH : cy + (v0 - n) * pasB;
+  const nDe = y => Math.max(0, Math.min(10, y <= cy ? v0 + (cy - y) / pasH : v0 - (y - cy) / pasB));
+  const haut = yDe(10) - 22 * U, gauche = Math.min(R.left + R.width / 2 - 28 * U, innerWidth - 62 * U);
+  const tube = el('div', 'tube'), niveau = el('div', 'niveau'), chiffres = [...Array(11).keys()].map(n => el('span', '', { textContent: n }));
+  tube.style.cssText = `left:${gauche}px;top:${haut}px;height:${yDe(0) + 22 * U - haut}px;transform-origin:50% ${cy - haut}px`;
+  chiffres.forEach((c, n) => c.style.top = yDe(n) - haut + 'px');
+  tube.append(niveau, ...chiffres);
+  const voile = el('div', '', { id: 'echelle' }, tube); document.body.append(voile);
+  const montrer = x => { // x continu : le chiffre le plus proche grossit, les autres s'estompent
+    t.importance = Math.round(x); x = t.importance + (x - t.importance) ** 3 * 4; // cran : chaque valeur accroche un peu
+    chiffres.forEach((c, n) => { const d = Math.abs(n - x); c.style.transform = `scale(${Math.max(.42, 1 - d * .4)})`; c.style.opacity = Math.max(.5, 1 - d * .17); c.className = n === t.importance ? 'ici' : ''; });
+    niveau.style.top = yDe(x) - haut - 15 * U + 'px'; direct();
+  };
+  montrer(v0);
+  let bouge = false, fige = false;
+  const mv = p => {
+    if (!fige) { if (Math.abs(p.clientY - y0) > 3) bouge = true; if (bouge) montrer(nDe(cy + p.clientY - y0)); }
+    else montrer(Math.abs(p.clientX - gauche - 28 * U) < 60 * U ? nDe(p.clientY) : v0);
+  };
+  const fermer = garder => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop);
+    voile.remove(); annulerEchelle = null; if (!garder) t.importance = v0; valider();
+  };
+  // Relâcher après un glissé valide ; un simple clic laisse l'échelle ouverte pour choisir
+  const up = () => { if (fige) return; avalerClic(); if (bouge) fermer(true); else fige = true; }, stop = () => fermer(false);
+  voile.onclick = c => { c.stopPropagation(); if (fige) fermer(Math.abs(c.clientX - gauche - 28 * U) < 60 * U); };
+  annulerEchelle = stop;
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', stop);
+}
+// Le clic qui suit un relâchement de souris n'en est pas un
+function avalerClic() {
+  const f = c => { c.stopPropagation(); c.preventDefault(); };
+  addEventListener('click', f, { capture: true, once: true }); setTimeout(() => removeEventListener('click', f, true), 0);
+}
+
+/* ---------- Glisser-déposer : ranger, sortir, supprimer ---------- */
+let enMain = null, annulerGlisse = null;
+const peutRanger = (t, id) => id === 'corbeille' || (id !== (t.parent ?? 0) && id !== t.id && (!id || (trouver(id) && !trouver(id).faite && !descendants(t).some(x => x.id === id))));
+function saisissable(zone, t) {
+  if (t.nouvelle) return zone;
+  zone.addEventListener('pointerdown', e => {
+    if (e.button || edition?.span.contains(e.target) || e.target.closest('input,.plus,.pli')) return;
+    const x0 = e.clientX, y0 = e.clientY; let x = x0, y = y0, jeton, survol = null, minuteur, defile;
+    const viser = () => {
+      const z = document.elementFromPoint(x, y)?.closest('[data-depot]'), id = z ? (z.dataset.depot === 'corbeille' ? 'corbeille' : +z.dataset.depot) : null;
+      document.querySelectorAll('.cible').forEach(c => c.classList.remove('cible'));
+      const ok = z && peutRanger(t, id); if (ok) z.classList.add('cible');
+      document.body.classList.toggle('interdit', !!z && !ok && id !== t.id && id !== (t.parent ?? 0));
+      const cle = z ? (z.classList.contains('retour') ? 'r' : '') + id : null;
+      if (cle !== survol) { // rester au-dessus d'un groupe l'ouvre
+        survol = cle; clearTimeout(minuteur);
+        if (z) minuteur = setTimeout(() => {
+          if (vue === 'arbre' && ok && trouver(id) && !deplies.has(id) && visibles(trouver(id)).length) deplies.add(id);
+          else if (vue === 'dossiers' && (z.classList.contains('retour') || (ok && z.classList.contains('tuile')))) dossier = id || null;
+          else return;
+          afficherAnime(); viser();
+        }, 650);
+      }
+      return ok ? id : null;
+    };
+    const mv = v => {
+      x = v.clientX; y = v.clientY;
+      if (!enMain) {
+        if (Math.hypot(x - x0, y - y0) < 5) return;
+        enMain = t; edition?.finir(true); getSelection().removeAllRanges(); afficher();
+        jeton = el('div', '', { id: 'enMain', textContent: t.texte }); document.body.append(jeton);
+        document.body.classList.add('deplace'); $('sortir').hidden = !t.parent; $('jeter').hidden = false;
+        defile = setInterval(() => { const r = $('defile').getBoundingClientRect(); if (y > r.bottom - 26 && y < r.bottom) $('defile').scrollTop += 6; else if (y < r.top + 26 && y > r.top - 8) $('defile').scrollTop -= 6; }, 16);
+      }
+      jeton.style.transform = `translate(${Math.min(x + 12, innerWidth - jeton.offsetWidth - 8)}px,${Math.min(y + 10, innerHeight - 44)}px)`; viser();
+    };
+    const finir = garder => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', lacher); removeEventListener('pointercancel', stop);
+      clearInterval(defile); clearTimeout(minuteur); annulerGlisse = null;
+      if (!enMain) return;
+      const id = garder ? viser() : null; clearTimeout(minuteur);
+      enMain = null; document.body.classList.remove('deplace', 'interdit');
+      if (id === null) jeton.animate([{}, { transform: `translate(${x0}px,${y0}px)`, opacity: 0 }], { duration: 180, easing: 'ease-in' }).onfinish = () => jeton.remove(); else jeton.remove(); /* refusé : retour au point de départ */ $('sortir').hidden = $('jeter').hidden = true;
+      document.querySelectorAll('.cible').forEach(c => c.classList.remove('cible'));
+      avalerClic();
+      if (id === 'corbeille') return supprimer(t);
+      if (id !== null) { memoriser(); t.parent = id || null; deplierVers(t); avertir(id ? 'Rangée dans ' + trouver(id).texte : 'Sortie au premier niveau'); }
+      afficherAnime(); if (id !== null) montrer(t);
+    };
+    const lacher = () => finir(true), stop = () => finir(false);
+    annulerGlisse = stop;
+    addEventListener('pointermove', mv); addEventListener('pointerup', lacher); addEventListener('pointercancel', stop);
+  });
+  return zone;
+}
+
+/* ---------- Les trois affichages ---------- */
+const etats = t => (t.faite ? ' fait' : '') + (partants.has(t.id) ? ' part' : '') + (enMain === t ? ' source' : '');
+function ligne(t, niveau = 0) {
+  const arbre = vue === 'arbre', subs = visibles(t), groupe = subs.length > 0, deplie = groupe && deplies.has(t.id);
+  const basculer = () => { deplie ? deplies.delete(t.id) : deplies.add(t.id); afficherAnime(); };
+  const nom = nomEl(t), rang = el('div', 'rang' + (groupe ? ' groupe' : '') + etats(t));
+  rang.dataset.depot = t.id; rang.dataset.cle = t.id;
+  // Le reste de la ligne : déplie un groupe, sinon place le curseur dans le titre
+  rang.onclick = () => groupe && arbre ? basculer() : edition?.span !== nom && editer(t, nom);
+  if (arbre) {
+    const pli = groupe ? el('button', 'pli', { type: 'button', onclick: e => { e.stopPropagation(); basculer(); } }, chevron()) : el('span', 'pli');
+    if (groupe) { pli.dataset.f = 'p' + t.id; pli.setAttribute('aria-expanded', deplie); pli.setAttribute('aria-label', (deplie ? 'Replier ' : 'Déplier ') + t.texte); }
+    rang.append(pli);
+  }
+  const quoi = el('div', 'quoi', {}, nom);
+  quoi.append(...infosEl(t, groupe));
+  rang.append(caseEl(t), quoi, ...outils(t), noteEl(t));
+  const li = el('li', '', {}, saisissable(rang, t));
+  if (arbre && deplie) {
+    const ul = el('ul', 'enfants', {}, ...tri(subs).map(x => ligne(x, niveau + 1)));
+    if (niveau > 4) ul.style.setProperty('--cran', '5px'); // très profond : décalage réduit pour garder le texte lisible
+    li.append(ul);
+  }
+  return li;
+}
+const liste = l => el('ul', '', {}, ...l.map(t => ligne(t)));
+function optionsArbre(garder, niveau = 0, parent = null) {
+  return tri(taches.filter(t => t.parent === parent && !t.faite && garder(t))).flatMap(t =>
+    [new Option('\u00a0'.repeat(niveau * 4) + t.texte, t.id), ...optionsArbre(garder, niveau + 1, t.id)]);
+}
+const vues = {
+  arbre: () => [racines().length ? liste(racines()) : vide()],
+
+  dossiers() {
+    const d = trouver(dossier), ici = d ? tri(visibles(d)) : racines(), blocs = [];
+    if (d) {
+      const retour = el('button', 'pli', { type: 'button', onclick: () => { dossier = d.parent; afficher(); } }, chevron()); retour.setAttribute('aria-label', 'Retour');
+      const r = el('div', 'retour', {}, retour, el('div', 'quoi', {}, el('span', 'detail', { textContent: ancetres(d).map(a => a.texte).join(' > ') }), nomEl(d), ...infosEl(d, false)), ...outils(d), noteEl(d));
+      r.dataset.depot = d.parent ?? 0; $('contenu').dataset.depot = d.id; blocs.push(r);
+    } else dossier = null;
+    const g = ici.filter(t => visibles(t).length), seules = ici.filter(t => !visibles(t).length);
+    if (g.length) blocs.push(el('div', 'tuiles', {}, ...g.map(t => {
+      const entrer = () => { dossier = t.id; afficher(); }, b = el('div', 'tuile' + etats(t), { onclick: entrer },
+        el('button', 'nom', { type: 'button', textContent: t.texte }), el('div', 'bout', {}, ...infosEl(t, true), noteEl(t)));
+      b.dataset.depot = t.id; b.dataset.cle = t.id; return saisissable(b, t);
+    })));
+    if (seules.length) { if (!d && g.length) blocs.push(el('h2', '', { textContent: 'Sans dossier' })); blocs.push(liste(seules)); }
+    if (!ici.length) blocs.push(vide());
+    return blocs;
+  },
+
+  mosaique() {
+    if (!trouver(filtre) || !enfants(trouver(filtre)).length) filtre = null;
+    const s = el('select', '', { onchange: () => { filtre = +s.value || null; afficher(); } });
+    s.setAttribute('aria-label', 'Filtrer'); s.append(new Option('Toutes les tâches', ''), ...optionsArbre(t => ouverts(t).length)); s.value = filtre ?? '';
+    const l = tri(taches.filter(t => (feuille(t) || (t.faite && montree(t) && !enfants(t).length)) && (!filtre || ancetres(t).some(a => a.id === filtre))));
+    const grille = el('div', 'mosaique', {}, ...l.map(t => {
+      const nom = nomEl(t), b = el('div', '', { onclick: () => edition?.span !== nom && editer(t, nom) },
+        el('div', 'haut-tuile', {}, caseEl(t), el('div', '', {}, nom), ...(t.faite || t.echeance ? [] : [calEl(t)])),
+        el('div', 'bout', {}, el('span', 'detail', { textContent: ancetres(t).map(a => a.texte).join(' > ') }), noteEl(t)));
+      if (t.echeance) nom.after(el('div', 'infos', {}, dateEl(t)));
+      b.dataset.cle = t.id;
+      b.className = 'tuile ' + (enBas(t) ? '' : t.importance >= 8 ? 'grande' : t.importance >= 5 ? 'moyenne' : '') + etats(t);
+      return saisissable(b, t);
+    }));
+    return [el('div', 'filtre', {}, s), l.length ? grille : vide()];
+  }
+};
+
+function afficher() {
+  const f = document.activeElement?.dataset?.f; majs = [];
+  delete $('contenu').dataset.depot;
+  $('contenu').replaceChildren(...vues[vue]());
+  const n = taches.filter(t => t.faite).length, ou = trouver(vue === 'dossiers' ? dossier : vue === 'mosaique' ? filtre : null);
+  $('nbFaites').textContent = n ? `(${n})` : '';
+  $('nouvelle').placeholder = ou ? 'Ajouter dans ' + ou.texte : 'Ajouter une tâche';
+  const [mot, garder] = COMPTES[conf.compte];
+  $('compte').textContent = taches.filter(t => feuille(t) && garder(t)).length; $('libelle').textContent = mot;
+  const g = groupes(); $('tout').hidden = vue !== 'arbre' || !g.length; $('tout').textContent = g.some(t => deplies.has(t.id)) ? 'Tout fermer' : 'Tout ouvrir';
+  if (f) document.querySelector(`[data-f="${f}"]`)?.focus({ preventScroll: true });
+  mesurer();
+}
+// Réaffiche en faisant glisser chaque ligne vers sa nouvelle place
+function afficherAnime() {
+  const cles = () => [...document.querySelectorAll('#contenu [data-cle]')];
+  const avant = new Map(cles().map(e => [e.dataset.cle, e.getBoundingClientRect()]));
+  afficher();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  for (const e of cles()) {
+    const a = avant.get(e.dataset.cle), b = e.getBoundingClientRect();
+    if (!a) e.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    else if (a.top !== b.top || a.left !== b.left) e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+}
+const groupes = () => taches.filter(t => montree(t) && visibles(t).length);
+function estomper() { const d = $('defile'); d.classList.toggle('haut', d.scrollTop > 2); d.classList.toggle('bas', d.scrollTop + d.clientHeight < d.scrollHeight - 2); }
+$('defile').onscroll = estomper;
+function mesurer() {
+  estomper();
+  W.style.setProperty('--w', $('compte').offsetWidth + $('libelle').offsetWidth + 50 * U + 'px');
+  W.style.setProperty('--h', (W.classList.contains('replie') ? 56 * U : 56 * U + $('corps').offsetHeight) + 'px');
+}
+function replier(oui) { edition?.finir(true); if (oui) ouvrirReglages(false); W.classList.toggle('replie', oui); $('tete').setAttribute('aria-expanded', !oui); afficher(); }
+
+/* ---------- Saisie rapide et commandes ---------- */
+function neuf() { brouillon = { importance: +conf.defaut, echeance: null }; $('ajout').classList.remove('plein'); poserBrouillon(); }
+function poserBrouillon() {
+  $('ajout').replaceChildren($('nouvelle'), brouillon.echeance ? dateEl(brouillon) : calEl(brouillon), noteEl(brouillon));
+}
+$('nouvelle').oninput = () => $('ajout').classList.toggle('plein', !!$('nouvelle').value.trim());
+$('nouvelle').onkeydown = e => { // flèches : régler l'importance sans quitter le champ
+  const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!d) return;
+  e.preventDefault(); brouillon.importance = Math.max(0, Math.min(10, brouillon.importance + d)); $('ajout').querySelector('.note').replaceWith(noteEl(brouillon));
+};
+$('ajout').onsubmit = e => {
+  e.preventDefault(); const texte = $('nouvelle').value.trim(); if (!texte) return;
+  memoriser(); const t = T(texte, brouillon.importance, vue === 'dossiers' ? dossier : vue === 'mosaique' ? filtre : null, false, brouillon.echeance); taches.push(t);
+  $('nouvelle').value = ''; neuf(); afficherAnime(); montrer(t);
+};
+// Tout ouvrir / tout fermer : ferme dès qu'un groupe est ouvert, sinon ouvre tous les niveaux
+$('tout').onclick = () => {
+  const g = groupes(); if (g.some(t => deplies.has(t.id))) deplies.clear(); else g.forEach(t => deplies.add(t.id));
+  afficherAnime();
+};
+
+/* ---------- Fenêtre de réglages ---------- */
+const sombre = matchMedia('(prefers-color-scheme:dark)');
+function appliquer() {
+  const R = document.documentElement, v = (n, x) => R.style.setProperty(n, x);
+  R.dataset.theme = conf.theme === 'auto' ? (sombre.matches ? 'sombre' : 'clair') : conf.theme;
+  v('--acc', conf.couleur); v('--opacite', conf.opacite); U = +conf.taille; v('--u', U + 'px'); v('--large', conf.largeur * U + 'px'); v('--pas', conf.densite * U + 'px');
+  document.body.classList.toggle('sans-dates', !conf.dates); W.classList.toggle('sans-libelle', !conf.libelle);
+  if (vue !== conf.vue) { vue = conf.vue; dossier = filtre = null; $('defile').scrollTop = 0; }
+  if (!$('nouvelle').value) neuf();
+  afficherAnime(); placerReglages();
+}
+function placerReglages() { const r = $('reglages'); if (r) r.style.left = Math.max(12, innerWidth - 28 - Math.min(conf.largeur * U, innerWidth - 32) - 14 - r.offsetWidth) + 'px'; }
+function blocsReglages() {
+  return [...REGLAGES.map(([titre, options, aide]) => el('fieldset', '', {}, el('legend', '', { textContent: titre }), ...options.map(([cle, nom, choix, , si]) => {
+    const c = choix ? el('select', '', {}, ...Object.entries(choix).map(([v, n]) => new Option(n, v))) : el('input', 'bascule', { type: 'checkbox', checked: conf[cle] });
+    if (choix) c.value = conf[cle]; else c.setAttribute('role', 'switch');
+    c.dataset.reglage = cle; c.disabled = !!si && !conf[si];
+    c.onchange = () => { conf[cle] = choix ? c.value : c.checked; appliquer(); if (!choix) remplirReglages(cle); };
+    return el('label', 'option' + (c.disabled ? ' inactif' : ''), {}, nom, c);
+  }), ...(aide ? [el('p', 'aide', { textContent: aide })] : []))),
+  el('button', '', { id: 'defaut', type: 'button', textContent: 'Revenir aux réglages par défaut', onclick: () => { conf = parDefaut(); appliquer(); remplirReglages(); } })];
+}
+function remplirReglages(cle) { $('blocs').replaceChildren(...blocsReglages()); if (cle) document.querySelector(`[data-reglage="${cle}"]`).focus(); }
+function ouvrirReglages(oui) {
+  $('reglage').setAttribute('aria-expanded', oui);
+  if (!oui) return $('reglages')?.remove();
+  if ($('reglages')) return;
+  const x = el('button', '', { type: 'button', onclick: () => ouvrirReglages(false) }, icone('', 12, 'M2 2l8 8M10 2l-8 8')); x.setAttribute('aria-label', 'Fermer les réglages');
+  const r = el('section', '', { id: 'reglages' }, el('header', '', {}, 'Réglages', x), el('div', '', { id: 'blocs' })); r.setAttribute('aria-label', 'Réglages');
+  document.body.append(r); remplirReglages(); placerReglages();
+}
+$('reglage').onclick = () => ouvrirReglages(!$('reglages'));
+sombre.addEventListener('change', appliquer);
+$('tete').onclick = () => replier(!W.classList.contains('replie'));
+$('voirFaites').onchange = e => { voirFaites = e.target.checked; afficherAnime(); };
+$('avis').lastElementChild.onclick = annuler;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') fermerCalendrier ? fermerCalendrier() : annulerEchelle ? annulerEchelle() : enMain ? annulerGlisse() : $('reglages') ? ouvrirReglages(false) : replier(true);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !edition && !enMain && !annulerEchelle && !$('nouvelle').value) { e.preventDefault(); annuler(); }
+});
+addEventListener('resize', () => { mesurer(); placerReglages(); });
+appliquer();
+</script>
+</body>
+</html>
